@@ -42,7 +42,9 @@ void main(){
   p.x-=clamp(p.x,0.,local.z);
   float d2=dot(p,p);
   float f;
-  if(shine == -1.){
+  if(shine == -3.){
+    f=1.-step(1.,max(abs(p.x),abs(p.y)));
+  }else if(shine == -1.){
     f=pow(max(0.,1.-sqrt(d2)),2.2);
   }else{
     f=exp(-1.82*d2)+.143*exp(-.38*d2);
@@ -195,7 +197,7 @@ out vec2 screen;
 void main(){
   uv=${corner};
   vec2 q=(uv-.5)*rect.zw;
-  vec2 delta=mat2(pose.x,pose.y,-pose.y,pose.x)*q;
+  vec2 delta=mat2(pose.x,pose.y,0.,1.)*q;
   screen=(rect.xy+rect.zw*.5+delta)/pose.zw;
   gl_Position=vec4((screen-.5)*vec2(2.,-2.),0.,1.);
 }`
@@ -252,7 +254,7 @@ void main(){
   }else{
     color.a*=overlap((screen-plate.xy)/plate.zw);
     color.rgb*=.904;
-    float head=1.-smoothstep(.01,.19,distance(pos,vec2(.962,.704)));
+    float head=1.-smoothstep(.01,.146,length(vec2((abs(pos.x-.879)-.075)*2.,pos.y-.736)));
     color.rgb+=vec3(1.,.68,.29)*head*controls.w*.45;
   }
   color.rgb*=1.-dark*.69;

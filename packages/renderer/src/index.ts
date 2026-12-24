@@ -6,6 +6,8 @@ import { clamp, mix } from './math'
 import { AdaptiveQuality } from './quality'
 import { shot, type Scenery } from './scenes/layout'
 import { createSky } from './scenes/sky'
+import { characterWind } from './scenes/wind'
+import { turnAt } from './backend'
 import { createCoach } from './scenes/train'
 import { Lights } from './fx/lights'
 import { meteors, stars, weather } from './fx/atmosphere'
@@ -245,6 +247,7 @@ class NightStage implements Stage {
     l.front.reset(count)
     l.sky.reset(count)
     l.dust = this.type.draw(l.front, s, l.tier)
+    characterWind(l.front, s, turnAt(s) && !!l.turn, l.tier.name === 'low')
     weather(l.front, s, l.tier)
     l.sky.reset(count - l.front.count)
     stars(l.sky, s)
