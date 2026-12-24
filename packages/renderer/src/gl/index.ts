@@ -209,8 +209,8 @@ export class GLBackend implements Backend {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
     const cars = coaches(s)
-    cars.forEach((car, i) => {
-      const head = i === cars.length - 1
+    cars.forEach((car) => {
+      const head = car.head
       paint(l.coaches[+head], car, 0, head)
     })
     if (girl && art.girl) {

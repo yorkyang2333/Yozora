@@ -1,4 +1,5 @@
 import type { Firework, Shape } from '@yozora/contracts'
+import { pixels } from './pixel'
 import { clamp, mix, noise, smooth, TAU } from '../math'
 import type { Tier } from '../quality'
 import type { Shot } from '../scenes/layout'
@@ -87,7 +88,17 @@ export class Pyrotechnics {
 
   fire(fw: Firework, now: number) {
     if (this.interactive.length >= 32) this.interactive.shift()
-    this.interactive.push({ ...fw, at: now + 590, choreographed: false })
+    if (!Number.isFinite(now)) return
+    this.interactive.push({
+      x: Number.isFinite(fw.x) ? clamp(fw.x) : 0.37,
+      y: Number.isFinite(fw.y) ? clamp(fw.y, 0, 0.57) : 0.27,
+      power: Number.isFinite(fw.power) ? clamp(fw.power) : 0.76,
+      shape: fw.shape ?? 'chrysanthemum',
+      color: fw.color ?? 'gold',
+      seed: Number.isFinite(fw.seed) ? fw.seed : now | 0,
+      at: now + 590,
+      choreographed: false,
+    })
   }
 
   clear() {
@@ -145,7 +156,8 @@ export class Pyrotechnics {
       else {
         const light = (0.35 + 0.65 * shell.power) * Math.exp(-age * 1.85)
         reflections.push([shell.x, shell.y, tint(shell.color), light])
-        bloom(out, s, shell, age, n)
+        if (shell.color === 'pixel') pixels(out, s, shell, age)
+        else bloom(out, s, shell, age, n)
       }
     }
     return reflections
@@ -206,7 +218,8 @@ function bloom(out: Lights, s: Shot, shell: Shell, age: number, budget: number) 
     const u = noise(base + 4)
     const rr = noise(base + 5)
     const z = noise(base + 6)
-    const a = (TAU * (i + u * 0.82)) / n
+    // Golden-angle indexing keeps surviving sparks in place if another shell consumes budget.
+    const a = TAU * ((i * 0.61803398875 + u * 0.004) % 1)
     const dx = Math.cos(a),
       dy = Math.sin(a)
     const glow = 0.44 + 0.56 * noise(base + 7)

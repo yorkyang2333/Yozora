@@ -98,3 +98,27 @@ test('adaptive quality sheds post first and honors explicit overrides', () => {
   q.set('ultra', true)
   expect(q.tier.name).toBe('low')
 })
+
+test('an empty director cue uses valid defaults and a local pixel burst remains grid-aligned', () => {
+  const shot = sample(-150000)
+  const lights = new Lights(3000)
+  const pyro = new Pyrotechnics()
+  pyro.fire({} as never, shot.f.now - 1130)
+  pyro.draw(lights, shot, tiers[0])
+  expect(lights.count).toBeGreaterThan(1)
+  expect(lights.data.every(Number.isFinite)).toBe(true)
+  lights.reset(3000)
+  pyro.clear()
+  pyro.fire({ x: 0.5, y: 0.2, shape: 'star', color: 'pixel', power: 1, seed: 42 }, shot.f.now - 1130)
+  pyro.draw(lights, shot, tiers[0])
+  expect(lights.data.filter((v, i) => i % 8 === 7 && v === -3).length).toBeGreaterThan(50)
+})
+
+test('the budgeted finale always lights both halves of the sky', () => {
+  for (const t of [10000, 12000]) {
+    const pyro = new Pyrotechnics()
+    const active = pyro.draw(new Lights(950), sample(t), tiers[0])
+    expect(active.some(([x]) => x < 0.33)).toBe(true)
+    expect(active.some(([x]) => x > 0.67)).toBe(true)
+  }
+})

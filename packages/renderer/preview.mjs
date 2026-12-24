@@ -44,10 +44,10 @@ try {
   const mode = await page.evaluate(() => document.querySelector('canvas').dataset.renderer)
   console.log('Renderer', mode)
   assert.equal(mode, canvas ? 'canvas2d' : 'webgl2')
-  const take = async (label, scene, t, width = 1440, height = 810, map = false) => {
+  const take = async (label, scene, t, width = 1440, height = 810, map = false, opts = {}) => {
     await page.setViewportSize({ width, height })
     const stats = await page.evaluate(
-      async ({ scene, t, width, height, map }) => {
+      async ({ scene, t, width, height, map, opts }) => {
         const stage = window.stage
         await stage.loadScene(scene, width < height)
         stage.resize(width, height, 1)
@@ -60,7 +60,9 @@ try {
           character: scene === 'winter',
           reduced: false,
           map,
+          ...opts,
         }
+        if (opts.fire) stage.fire(opts.fire, frame.now - 1240)
         stage.render({ ...frame, now: frame.now - 1000 })
         await new Promise((r) => setTimeout(r, 120))
         stage.render(frame)
@@ -79,7 +81,7 @@ try {
           light: rgb.reduce((a, b) => a + b, 0) / rgb.length,
         }
       },
-      { scene, t, width, height, map },
+      { scene, t, width, height, map, opts },
     )
     assert.equal(stats.width, width)
     assert.equal(stats.height, height)
@@ -96,6 +98,17 @@ try {
   await take('map', 'winter', ref, 1440, 810, true)
   await take('portrait-year', 'winter', 12000, 390, 844)
   await take('coast-year', 'coast', 10000)
+  if (process.argv.includes('--extras')) {
+    await take('seaside', 'coast', ref, 1440, 810, false, { character: true, weather: 'rain' })
+    await take('no-character', 'winter', ref, 1440, 810, false, { character: false })
+    await take('pixel', 'winter', ref, 1440, 810, false, {
+      fire: { shape: 'star', color: 'pixel', x: 0.48, y: 0.18, power: 0.88, seed: 219 },
+    })
+    await take('reduced', 'winter', 10000, 1440, 810, false, { reduced: true })
+    await take('heart', 'coast', ref, 1440, 810, false, {
+      fire: { shape: 'heart', color: 'pink', x: 0.43, y: 0.27, power: 1, seed: 31 },
+    })
+  }
   if (process.argv.includes('--stress')) {
     const stats = await page.evaluate(async () => {
       const stage = window.stage

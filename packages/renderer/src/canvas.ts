@@ -30,7 +30,10 @@ function lights(c: CanvasRenderingContext2D, lights: Lights) {
       a = p[i + 6],
       shine = p[i + 7]
     c.globalAlpha = clamp(a)
-    if (shine === -1 || shine === -0.4) {
+    if (shine === -3) {
+      c.fillStyle = color
+      c.fillRect(x - r, y - r, 2 * r, 2 * r)
+    } else if (shine === -1) {
       const g = c.createRadialGradient(x, y, 0, x, y, r)
       g.addColorStop(0, color)
       g.addColorStop(1, color + '00')
@@ -132,13 +135,13 @@ export class CanvasBackend implements Backend {
         c.fill()
       }
       const cars = coaches(s)
-      cars.forEach((car, i) => {
+      cars.forEach((car) => {
         c.save()
         c.globalAlpha = car.alpha
         c.translate(car.x + car.w / 2, car.y + car.h / 2)
-        c.rotate(car.angle)
+        c.transform(Math.cos(car.angle), Math.sin(car.angle), 0, 1, 0, 0)
         if (car.flip) c.scale(-1, 1)
-        c.drawImage(l.coaches[i === cars.length - 1 ? 1 : 0], -car.w / 2, -car.h / 2, car.w, car.h)
+        c.drawImage(l.coaches[+car.head], -car.w / 2, -car.h / 2, car.w, car.h)
         c.restore()
       })
     } else if (l.skybox) c.drawImage(l.skybox, 0, 0, w, h)

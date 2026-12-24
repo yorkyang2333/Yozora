@@ -1,4 +1,4 @@
-// Position and trail are in CSS pixels. Negative flare selects a soft halo.
+// Position and trail are in CSS pixels. Flare modes use −1 for halos, −2 for textured tails and −3 for pixel art.
 // Both backends consume this contiguous buffer, including trajectories with long tails.
 export const stride = 8
 

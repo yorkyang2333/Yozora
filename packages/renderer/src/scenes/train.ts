@@ -74,15 +74,15 @@ export function railPoint(rail: Rail, t: number) {
 }
 
 export function coaches(s: Shot) {
-  const poses: Pose[] = []
+  const poses: (Pose & { head: boolean })[] = []
   if (!s.art || s.map > 0.9) return poses
   const { scene, portrait } = s.art
   const coast = scene === 'coast'
   const rail = rails[scene + (portrait ? '-mobile' : '')]
   const { rect } = s
   const period = coast ? 36 : 48
-  const travel = mod((s.seconds - 1798116088) / period + (coast ? 0.6 : 0.73), 1)
-  const lead = travel * 1.18
+  const travel = mod((s.seconds - 45688) / period + (coast ? 0.578 : 0.702), 1)
+  const lead = travel * 1.235
   const spacing = coast ? 0.093 : 0.071
   for (let i = 0; i < (coast ? 3 : 4); i++) {
     const t = lead - i * spacing
@@ -96,14 +96,15 @@ export function coaches(s: Shot) {
     if (w < 0.3) continue
     const h = rect.h * (coast ? (portrait ? 0.036 : 0.064) : portrait ? 0.015 : 0.019) * mix(0.16, 1.3, t)
     const angle = Math.atan2(flip ? -dy : dy, Math.abs(dx))
-    const x = rect.x + (rect.w * (x0 + x1)) / 2 + (Math.sin(angle) * h) / 2
-    const y = rect.y + (rect.h * (y0 + y1)) / 2 - (Math.cos(angle) * h) / 2
+    const x = rect.x + (rect.w * (x0 + x1)) / 2
+    const y = rect.y + (rect.h * (y0 + y1)) / 2 - h * 0.47
     poses.push({
       x: x - w / 2,
       y: y - h / 2,
       w,
       h,
       flip,
+      head: i === 0,
       angle,
       alpha: smooth(0.025, 0.14, t) * smooth(1, 0.91, t) * (1 - s.map),
     })
@@ -143,7 +144,7 @@ export function createCoach(head: boolean) {
   lit.addColorStop(0, '#fffccf')
   lit.addColorStop(0.25, '#ffe7af')
   lit.addColorStop(1, '#ffae50')
-  for (let i = 0; i < (head ? 11 : 12); i++) {
+  for (let i = 0; i < (head ? 9 : 12); i++) {
     const x = 13 + i * 38
     if (i % 4 === 0) {
       c.strokeStyle = '#534434'
@@ -159,22 +160,48 @@ export function createCoach(head: boolean) {
     c.strokeRect(x, 47, 29, 40)
     c.fillStyle = '#9d7143'
     c.fillRect(x + 13, 47, 2, 40)
+    c.fillStyle = i % 3 === 1 ? '#54291d99' : '#5d342347'
+    c.fillRect(x + 4, 77 - (i % 3) * 3, 21, 10 + (i % 3) * 3)
   }
+
+  c.fillStyle = '#b8c5c245'
+  c.fillRect(9, 15, 463, 7)
+  c.fillStyle = '#221e21'
+  c.fillRect(4, 95, 469, 5)
   if (head) {
-    c.fillStyle = '#504634'
+    const cab = c.createLinearGradient(373, 0, 477, 0)
+    cab.addColorStop(0, '#5c513f')
+    cab.addColorStop(0.34, '#948369')
+    cab.addColorStop(0.95, '#706153')
+    c.fillStyle = cab
     c.beginPath()
-    if (c.roundRect) c.roundRect(430, 30, 47, 93, 8)
-    else c.rect(430, 30, 47, 93)
+    if (c.roundRect) c.roundRect(365, 29, 111, 96, [10, 15, 7, 4])
+    else c.rect(365, 29, 111, 96)
     c.fill()
-    c.fillStyle = '#132135'
-    c.fillRect(433, 47, 19, 39)
-    c.fillRect(455, 47, 19, 39)
-    c.shadowColor = '#ffba4c'
-    c.shadowBlur = 23
+    c.strokeStyle = '#232031'
+    c.lineWidth = 5
+    c.stroke()
+    c.fillStyle = '#172639'
+    for (let j = 0; j < 3; j++) {
+      const x = 373 + 33 * j
+      c.fillRect(x, 46, 27, 43)
+      c.fillStyle = '#335376'
+      c.fillRect(x + 1, 47, 25, 8)
+      c.fillStyle = '#141e2c'
+      c.fillRect(x + 1, 72, 25, 16)
+      c.fillStyle = '#172639'
+    }
+    c.fillRect(404, 33, 38, 9)
+    c.fillStyle = '#ffa04f'
+    c.fillRect(411, 34, 22, 5)
+    c.fillStyle = '#332a26'
+    c.fillRect(408, 95, 27, 28)
+    c.shadowColor = '#ffad45'
+    c.shadowBlur = 19
     c.fillStyle = '#fffbd8'
-    for (const x of [439, 468]) {
+    for (const x of [386, 457]) {
       c.beginPath()
-      c.arc(x, 104, 6, 0, Math.PI * 2)
+      c.arc(x, 106, 8, 0, Math.PI * 2)
       c.fill()
     }
   }
