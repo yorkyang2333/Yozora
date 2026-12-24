@@ -141,6 +141,27 @@ try {
   assert.equal(sender.intents.length, 2)
   assert(sender.intents[1].payload.power < 0.6)
   assert.equal(countEvents(peer), 2)
+  await delay(2900)
+  const initial = await bright(sender.page)
+  for (const key of [
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowLeft',
+    'ArrowRight',
+    'b',
+    'a',
+  ])
+    await sender.page.keyboard.press(key)
+  await delay(1040)
+  const pixels = (await bright(sender.page)) - initial
+  console.log('Local pixel burst increment', pixels)
+  assert(pixels > 90)
+  assert.equal(sender.intents.length, 2, 'pixel surprise must remain local')
+  assert.equal(countEvents(peer), 2)
   assert.deepEqual(faults, [])
   console.log('Long-press, drag cancellation, short tap and scoped broadcast OK')
 } finally {
