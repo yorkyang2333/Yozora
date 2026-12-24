@@ -2,7 +2,9 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -110,7 +113,7 @@ func (s Script) Valid() bool {
 		}
 		if c.Action == "caption" {
 			t, ok := c.Args["text"].(string)
-			if !ok || len(c.Args) != 1 || strings.TrimSpace(t) == "" || utf8.RuneCountInString(t) > 80 {
+			if !ok || len(c.Args) != 1 || strings.TrimSpace(t) == "" || utf8.RuneCountInString(t) > 80 || strings.IndexFunc(t, unicode.IsControl) >= 0 {
 				return false
 			}
 		} else {
@@ -158,4 +161,31 @@ func (e Event) Key(now time.Time, zone string) string {
 		return ""
 	}
 	return fmt.Sprintf("%s@%d", e.ID, target)
+}
+
+var ErrScript = errors.New("invalid script")
+
+// Replace script data as a single value. In-place JSON merging would keep
+// omitted args from the preceding revision in the same cue slot.
+func (s *Script) UnmarshalJSON(data []byte) error {
+	type script Script
+	var next script
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if d.Decode(&next) != nil {
+		return ErrScript
+	}
+	*s = Script(next)
+	return nil
+}
+func (c *Cue) UnmarshalJSON(data []byte) error {
+	type cue Cue
+	next := cue{At: -1, Duration: -1}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if d.Decode(&next) != nil {
+		return ErrScript
+	}
+	*c = Cue(next)
+	return nil
 }

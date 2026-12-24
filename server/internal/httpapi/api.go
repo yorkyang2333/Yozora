@@ -23,6 +23,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/yorkyang2333/Yozora/server/internal/config"
+	"github.com/yorkyang2333/Yozora/server/internal/contracts"
 	"github.com/yorkyang2333/Yozora/server/internal/realtime"
 	"github.com/yorkyang2333/Yozora/server/internal/store"
 )
@@ -45,7 +46,6 @@ type Server struct {
 	done      chan struct{}
 	pending   *pendingRestore
 	hub       *realtime.Hub
-	notify    func(string, any)
 }
 type request struct {
 	*http.Request
@@ -109,11 +109,11 @@ func Open(dir, base string) (*Server, string, error) {
 	s := &Server{dir: dir, base: base, db: db, cache: make(map[string]cached), rates: make(map[string]rate), salt: store.Token(), stop: make(chan struct{}), done: make(chan struct{})}
 	s.site.Store(&settings)
 	s.hub = realtime.New(func() config.Settings { return *s.site.Load() })
-	s.notify = s.hub.Global
+
 	go s.hub.Run(s.stop)
 	r := chi.NewRouter()
 	r.Use(headers)
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, object{"ok": true}) })
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, contracts.Health{Ok: true}) })
 	r.Get("/readyz", s.ready)
 	r.Route("/api/v1", s.routes)
 	r.Get("/uploads/{file}", s.serveAsset)
@@ -155,7 +155,7 @@ func (s *Server) clean() {
 				}
 			}
 			_, _ = s.db.Exec("DELETE FROM sessions WHERE expires_at<=?", t.UnixMilli())
-			_, _ = s.db.Exec("DELETE FROM posts WHERE expires_at<=?", t.UnixMilli())
+			s.expirePosts(t.UnixMilli())
 			s.writes.Unlock()
 			s.gate.RUnlock()
 		}
@@ -176,10 +176,10 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	var v int
 	_, err := fs.Stat(web, "dist/index.html")
 	if err != nil || s.db.QueryRowContext(r.Context(), "SELECT MAX(version) FROM schema_migrations").Scan(&v) != nil || v != store.Version {
-		reply(w, 503, object{"ok": false})
+		reply(w, 503, contracts.Health{Ok: false})
 		return
 	}
-	reply(w, 200, object{"ok": true})
+	reply(w, 200, contracts.Health{Ok: true})
 }
 func serveWeb(w http.ResponseWriter, r *http.Request) {
 	p := path.Clean(r.URL.Path)
@@ -210,7 +210,7 @@ func (s *Server) routes(r chi.Router) {
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) { reject(w, missing) })
 	r.Get("/time", func(w http.ResponseWriter, r *http.Request) {
 		s1 := store.Now()
-		reply(w, 200, object{"s1": s1, "s2": store.Now()})
+		reply(w, 200, contracts.TimeSample{S1: s1, S2: store.Now()})
 	})
 	r.Get("/bootstrap", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, struct {
@@ -268,17 +268,22 @@ func reject(w http.ResponseWriter, err error) {
 	default:
 		log.Printf("request failed (%T)", err)
 	}
-	data := object{"code": e.code, "messageKey": "error." + e.code, "requestId": store.ID()}
+	data := contracts.APIProblem{Code: e.code, MessageKey: "error." + e.code, RequestID: store.ID()}
 	if e.status == 429 {
 		w.Header().Set("Retry-After", "60")
-		data["retryAfterMs"] = 60000
+		ms := int64(60000)
+		data.RetryAfterMS = &ms
 	}
 	reply(w, e.status, data)
 }
 func (q *request) decode(dst any) error {
 	d := json.NewDecoder(q.Body)
 	d.DisallowUnknownFields()
-	if d.Decode(dst) != nil || d.Decode(new(any)) != io.EOF {
+	err := d.Decode(dst)
+	if errors.Is(err, config.ErrScript) {
+		return invalid("script")
+	}
+	if err != nil || d.Decode(new(any)) != io.EOF {
 		return bad
 	}
 	return nil
@@ -301,12 +306,15 @@ func (q *request) clientKey() string {
 	return store.Digest(q.s.salt + time.Now().UTC().Format("2006010215") + host)
 }
 func (s *Server) origin(r *http.Request) bool {
+	if len(r.Header.Values("Origin")) > 1 {
+		return false
+	}
 	origin := r.Header.Get("Origin")
 	if origin == "" {
-		return r.Header.Get("Sec-Fetch-Site") == ""
+		return s.base == "" && r.Header.Get("Sec-Fetch-Site") == ""
 	}
 	if s.base != "" {
-		return origin == s.base
+		return strings.EqualFold(origin, s.base)
 	}
 	scheme := "http"
 	if r.TLS != nil {
@@ -314,74 +322,106 @@ func (s *Server) origin(r *http.Request) bool {
 	}
 	return strings.EqualFold(origin, scheme+"://"+r.Host)
 }
+
+func (q *request) authorize(role string) error {
+	if role == "open" {
+		return nil
+	}
+	actor, err := q.auth(role != "visitor" && role != "author")
+	if role == "author" && (err != nil || actor.CSRF != q.Header.Get("X-CSRF-Token")) {
+		actor, err = q.auth(true)
+	}
+	if err != nil {
+		return err
+	}
+	if role != "author" && role != "visitor" && role != "admin" && !strings.Contains(" "+role+" ", " "+actor.Role+" ") {
+		return forbidden
+	}
+	if q.Method != http.MethodGet && subtle.ConstantTimeCompare([]byte(q.Header.Get("X-CSRF-Token")), []byte(actor.CSRF)) != 1 {
+		return forbidden
+	}
+	q.actor = actor
+	return nil
+}
+
+// Authenticate large uploads before allocating a buffer. A slow upload must
+// never hold the write lock or prevent unrelated clients from joining.
+func (q *request) readWrite(role string) ([32]byte, error) {
+	var zero [32]byte
+	if !q.s.origin(q.Request) {
+		return zero, forbidden
+	}
+	k := q.Header.Get("Idempotency-Key")
+	if len(k) > 128 || strings.TrimSpace(k) == "" {
+		return zero, bad
+	}
+	var limit int64 = 128 << 10
+	switch q.URL.Path {
+	case "/api/v1/admin/assets":
+		limit = 21 << 20
+	case "/api/v1/admin/restore":
+		if strings.HasPrefix(q.Header.Get("Content-Type"), "multipart/form-data") {
+			limit = 130 << 20
+		}
+	}
+	if limit > 128<<10 {
+		q.s.gate.RLock()
+		err := q.authorize(role)
+		q.s.gate.RUnlock()
+		if err != nil {
+			return zero, err
+		}
+	}
+	if q.ContentLength > limit {
+		return zero, tooLarge
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(q.w, q.Body, limit))
+	if err != nil {
+		return zero, tooLarge
+	}
+	q.Body = io.NopCloser(bytes.NewReader(b))
+	return sha256.Sum256(b), nil
+}
 func (s *Server) handle(role string, fn endpoint) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v1/admin/restore" {
+		q := &request{Request: r, s: s, w: w, status: 200}
+		write := r.Method != http.MethodGet
+		var digest [32]byte
+		if write {
+			var err error
+			digest, err = q.readWrite(role)
+			if err != nil {
+				reject(w, err)
+				return
+			}
+		}
+		if r.URL.Path == "/api/v1/admin/restore" && !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 			s.gate.Lock()
 			defer s.gate.Unlock()
 		} else {
 			s.gate.RLock()
 			defer s.gate.RUnlock()
 		}
-		q := &request{Request: r, s: s, w: w, status: 200}
-		write := r.Method != "GET"
-		if write && !s.origin(r) {
-			reject(w, forbidden)
-			return
-		}
-		if role != "open" {
-			actor, err := q.auth(role != "visitor" && role != "author")
-			if role == "author" && (err != nil || actor.CSRF != r.Header.Get("X-CSRF-Token")) {
-				actor, err = q.auth(true)
-			}
-			if err != nil {
-				reject(w, err)
-				return
-			}
-			if role != "author" && role != "visitor" && role != "admin" && !strings.Contains(" "+role+" ", " "+actor.Role+" ") {
-				reject(w, forbidden)
-				return
-			}
-			if write && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(actor.CSRF)) != 1 {
-				reject(w, forbidden)
-				return
-			}
-			q.actor = actor
-		}
-		var key string
-		var digest [32]byte
 		if write {
-			k := r.Header.Get("Idempotency-Key")
-			if len(k) > 128 || strings.TrimSpace(k) == "" {
-				reject(w, bad)
-				return
-			}
-			var limit int64 = 128 << 10
-			switch r.URL.Path {
-			case "/api/v1/admin/assets":
-				limit = 21 << 20
-			case "/api/v1/admin/restore":
-				limit = 130 << 20
-			}
-			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
-			if err != nil {
-				reject(w, tooLarge)
-				return
-			}
-			r.Body = io.NopCloser(bytes.NewReader(b))
-			digest = sha256.Sum256(b)
 			s.writes.Lock()
 			defer s.writes.Unlock()
-			if role != "open" {
-				key = q.actor.Hash + "|" + r.Method + "|" + r.URL.Path + "|" + k
-				if hit, ok := s.cache[key]; ok && hit.until > store.Now() {
-					if hit.hash != digest {
-						reject(w, conflict)
-					} else {
-						reply(w, hit.status, hit.result)
-					}
-					return
+		}
+		// Recheck after reading an upload and acquiring the write lock: the session
+		// may have been revoked or replaced during the transfer.
+		if err := q.authorize(role); err != nil {
+			reject(w, err)
+			return
+		}
+		var key string
+		if write && role != "open" {
+			key = q.actor.Hash + "|" + r.Method + "|" + r.URL.Path + "|" + r.Header.Get("Idempotency-Key")
+			if hit, ok := s.cache[key]; ok && hit.until > store.Now() {
+				if hit.hash != digest || hit.status == 0 {
+					reject(w, conflict)
+				} else {
+					reply(w, hit.status, hit.result)
 				}
+				return
 			}
 		}
 		data, err := fn(q)

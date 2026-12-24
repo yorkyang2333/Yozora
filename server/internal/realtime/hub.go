@@ -40,6 +40,7 @@ func (f *Firework) Randomize() {
 }
 
 type Cue struct {
+	PostID  string `json:"-"`
 	Type    string `json:"type"`
 	Payload any    `json:"payload"`
 }
@@ -63,10 +64,12 @@ func frame(typ, key string, payload any) Frame {
 }
 
 type peer struct {
-	actor, key string
-	cancel     context.CancelFunc
-	out        chan Frame
-	seq        uint64
+	actor, key, zone  string
+	cancel            context.CancelFunc
+	out               chan Frame
+	seq               uint64
+	maxQueue, dropped int
+	muted             bool
 }
 type account struct {
 	count  int
@@ -83,10 +86,11 @@ type Hub struct {
 	pending    []Frame
 	limit      map[string][]int64
 	changed    bool
+	recent     map[string]*account
 }
 
 func New(settings func() config.Settings) *Hub {
-	return &Hub{peers: map[*peer]struct{}{}, actors: map[string]*account{}, settings: settings, limit: map[string][]int64{}}
+	return &Hub{recent: map[string]*account{}, peers: map[*peer]struct{}{}, actors: map[string]*account{}, settings: settings, limit: map[string][]int64{}}
 }
 func (h *Hub) Epoch() uint64 { h.mu.Lock(); defer h.mu.Unlock(); return h.generation }
 func (h *Hub) Reset() {
@@ -99,6 +103,7 @@ func (h *Hub) Reset() {
 	clear(h.peers)
 	clear(h.actors)
 	clear(h.limit)
+	clear(h.recent)
 	h.pending = nil
 	h.active = nil
 	h.changed = false
@@ -113,7 +118,12 @@ func (h *Hub) join(p *peer, zone string, epoch uint64) bool {
 	}
 	a := h.actors[p.actor]
 	if a == nil {
-		a = &account{tokens: 3, last: time.Now()}
+		a = h.recent[p.actor]
+		if a == nil {
+			a = &account{tokens: 3, last: time.Now()}
+		} else {
+			delete(h.recent, p.actor)
+		}
 		h.actors[p.actor] = a
 		h.changed = true
 	}
@@ -147,6 +157,9 @@ func (h *Hub) leave(p *peer) {
 	a.count--
 	if a.count == 0 {
 		delete(h.actors, p.actor)
+		if time.Since(a.last) < 3*time.Second && a.tokens < 3 {
+			h.recent[p.actor] = a
+		}
 		h.changed = true
 	}
 }
@@ -155,12 +168,14 @@ func (h *Hub) leave(p *peer) {
 // gaps when a different timezone gets a cue. A slow reader never blocks peers.
 func (p *peer) send(f Frame) {
 	if f.Type == "firework" && len(p.out) > cap(p.out)/2 {
+		p.dropped++
 		return
 	}
 	f.Seq = p.seq + 1
 	select {
 	case p.out <- f:
 		p.seq = f.Seq
+		p.maxQueue = max(p.maxQueue, len(p.out))
 	default:
 		p.cancel()
 	}
@@ -197,12 +212,12 @@ func (h *Hub) intent(p *peer, clientID string, f Firework) {
 		return
 	}
 	settings := h.settings()
-	if !settings.Features.Interaction || !settings.Features.Fireworks {
+	if !settings.Features.Interaction || !settings.Features.Fireworks || settings.Event.Key(time.Now(), p.zone) != p.key {
 		return
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if _, ok := h.peers[p]; !ok {
+	if _, ok := h.peers[p]; !ok || p.muted {
 		return
 	}
 	now := time.Now()
@@ -248,6 +263,12 @@ func (h *Hub) Run(stop <-chan struct{}) {
 func (h *Hub) flush(ms int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.active = slices.DeleteFunc(h.active, func(f Frame) bool { return f.Expires <= ms })
+	for actor, a := range h.recent {
+		if ms-a.last.UnixMilli() >= 3000 {
+			delete(h.recent, actor)
+		}
+	}
 	if h.changed {
 		h.changed = false
 		n := len(h.actors)
@@ -256,7 +277,7 @@ func (h *Hub) flush(ms int64) {
 		h.broadcast(f)
 	}
 	for _, f := range h.pending {
-		if f.Expires > ms {
+		if f.Expires > ms && h.settings().Features.Interaction && h.settings().Features.Fireworks {
 			h.broadcast(f)
 		}
 	}
@@ -268,7 +289,7 @@ func (h *Hub) flush(ms int64) {
 	}
 }
 
-func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, actor string, epoch uint64, expires int64) {
+func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, actor string, epoch uint64, expires int64, muted bool) {
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -287,7 +308,7 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, actor string, epoch 
 	if err != nil || hello.Type != "hello" || hello.V != 1 {
 		return
 	}
-	p := &peer{actor: actor, key: hello.EventKey, cancel: cancel, out: make(chan Frame, 64)}
+	p := &peer{zone: hello.Zone, muted: muted, actor: actor, key: hello.EventKey, cancel: cancel, out: make(chan Frame, 64)}
 	if !h.join(p, hello.Zone, epoch) {
 		_ = conn.Close(websocket.StatusPolicyViolation, "invalid event key")
 		return
@@ -351,4 +372,45 @@ func (h *Hub) TargetOnline(key string) int {
 		}
 	}
 	return len(unique)
+}
+
+// Post makes ownership available only to the author, including after manual approval.
+func (h *Hub) Post(owner string, public, mine any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	f := frame("post.add", "global", public)
+	for p := range h.peers {
+		if p.actor == owner {
+			f.Payload = mine
+		} else {
+			f.Payload = public
+		}
+		p.send(f)
+	}
+}
+func (h *Hub) RemovePost(id, kind string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.active = slices.DeleteFunc(h.active, func(f Frame) bool { cue, ok := f.Payload.(Cue); return ok && cue.PostID == id })
+	h.broadcast(frame("post.remove", "global", map[string]string{"id": id, "kind": kind}))
+}
+func (h *Hub) Mute(actor string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for p := range h.peers {
+		if p.actor == actor {
+			p.muted = true
+		}
+	}
+}
+
+// QueueStats reports the high-water mark and decorative drops among open peers.
+func (h *Hub) QueueStats() (maxQueued, dropped int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for p := range h.peers {
+		maxQueued = max(maxQueued, p.maxQueue)
+		dropped += p.dropped
+	}
+	return
 }

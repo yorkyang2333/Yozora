@@ -21,7 +21,7 @@ func getSettings(q *request) (any, error) {
 }
 func (q *request) publish(next config.Settings) {
 	q.s.site.Store(&next)
-	q.s.notify("settings.changed", next.Public())
+	q.s.hub.Global("settings.changed", next.Public())
 }
 func frozen(s config.Settings) bool {
 	t, _ := s.Event.Target(time.Now(), "")
