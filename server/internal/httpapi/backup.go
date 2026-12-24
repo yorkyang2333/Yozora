@@ -43,7 +43,7 @@ func (s *Server) discardRestore() {
 }
 
 func (s *Server) writeBackup(w io.Writer) error {
-	dump, err := store.Export(s.db)
+	dump, err := store.Export(s.db, s.visitors != s.db)
 	if err != nil {
 		return err
 	}
@@ -287,7 +287,10 @@ func previewRestore(q *request) (any, error) {
 		return nil, err
 	}
 	defer db.Close()
-	if err = store.Restore(db, snapshot, ""); err != nil {
+	if q.s.visitors != q.s.db && snapshot.ContainsGuests() {
+		return nil, invalid("backup")
+	}
+	if err = store.Restore(db, snapshot, "", false); err != nil {
 		return nil, invalid("backup")
 	}
 	settings, err := checkSnapshot(db, dir)
@@ -344,7 +347,7 @@ func restore(q *request) (any, error) {
 	if err != nil {
 		return nil, invalid("backup")
 	}
-	snapshot, err := store.Export(tmp)
+	snapshot, err := store.Export(tmp, false)
 	if err != nil {
 		return nil, err
 	}
@@ -363,8 +366,22 @@ func restore(q *request) (any, error) {
 			return nil, err
 		}
 	}
-	if err = store.Restore(s.db, snapshot, q.actor.ID); err != nil {
+	var fresh *sql.DB
+	if s.visitors != s.db {
+		fresh, err = store.Volatile()
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err = store.Restore(s.db, snapshot, q.actor.ID, fresh != nil); err != nil {
+		if fresh != nil {
+			fresh.Close()
+		}
 		return nil, err
+	}
+	if fresh != nil {
+		s.visitors.Close()
+		s.visitors = fresh
 	}
 	s.site.Store(&settings)
 	s.hub.Reset()

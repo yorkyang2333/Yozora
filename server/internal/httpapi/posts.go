@@ -57,7 +57,7 @@ func posts(q *request) (any, error) {
 	now := store.Now()
 	cond := " FROM posts p WHERE p.kind=? AND p.state='approved' AND p.expires_at>?"
 	var total int
-	if err := q.s.db.QueryRow("SELECT count(*)"+cond, kind, now).Scan(&total); err != nil {
+	if err := q.s.visitors.QueryRow("SELECT count(*)"+cond, kind, now).Scan(&total); err != nil {
 		return nil, err
 	}
 	args := []any{actor, actor, kind, now}
@@ -70,7 +70,7 @@ func posts(q *request) (any, error) {
 		cond += " AND (p.created_at,p.id)<(?,?)"
 		args = append(args, ts, id)
 	}
-	rows, err := q.s.db.Query(postSelect+cond+" ORDER BY p.created_at DESC,p.id DESC LIMIT ?", append(args, limit+1)...)
+	rows, err := q.s.visitors.Query(postSelect+cond+" ORDER BY p.created_at DESC,p.id DESC LIMIT ?", append(args, limit+1)...)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (q *request) interactive() error {
 		return forbidden
 	}
 	var muted bool
-	if err := q.s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM muted WHERE actor_id=?)", q.actor.ID).Scan(&muted); err != nil {
+	if err := q.s.visitors.QueryRow("SELECT EXISTS(SELECT 1 FROM muted WHERE actor_id=?)", q.actor.ID).Scan(&muted); err != nil {
 		return err
 	}
 	if muted {
@@ -156,7 +156,7 @@ func createPost(q *request) (any, error) {
 	if settings.Moderation == "manual" || moderation.Blocked(name, body, settings.Keywords) {
 		p.State = "pending"
 	}
-	_, err := q.s.db.Exec("INSERT INTO posts VALUES(?,?,?,?,?,?,?,?,?)", p.ID, p.Kind, q.actor.ID, p.Alias, p.Body, p.Trajectory, p.State, p.CreatedAt, expires.UnixMilli())
+	_, err := q.s.visitors.Exec("INSERT INTO posts VALUES(?,?,?,?,?,?,?,?,?)", p.ID, p.Kind, q.actor.ID, p.Alias, p.Body, p.Trajectory, p.State, p.CreatedAt, expires.UnixMilli())
 	if err != nil {
 		return nil, err
 	}
@@ -171,14 +171,14 @@ func createPost(q *request) (any, error) {
 func deletePost(q *request) (any, error) {
 	id := chi.URLParam(q.Request, "id")
 	var kind, owner, state string
-	err := q.s.db.QueryRow("SELECT kind,owner_id,state FROM posts WHERE id=?", id).Scan(&kind, &owner, &state)
+	err := q.s.visitors.QueryRow("SELECT kind,owner_id,state FROM posts WHERE id=?", id).Scan(&kind, &owner, &state)
 	if err != nil {
 		return nil, err
 	}
 	if q.actor.ID != owner && q.actor.Role != "owner" && q.actor.Role != "moderator" {
 		return nil, forbidden
 	}
-	err = store.Transaction(q.s.db, func(tx *sql.Tx) error {
+	err = store.Transaction(q.s.visitors, func(tx *sql.Tx) error {
 		if _, err := tx.Exec("DELETE FROM posts WHERE id=?", id); err != nil {
 			return err
 		}
@@ -197,7 +197,7 @@ func deletePost(q *request) (any, error) {
 func (q *request) published() (string, error) {
 	id := chi.URLParam(q.Request, "id")
 	var found bool
-	err := q.s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM posts WHERE id=? AND state='approved' AND expires_at>?)", id, store.Now()).Scan(&found)
+	err := q.s.visitors.QueryRow("SELECT EXISTS(SELECT 1 FROM posts WHERE id=? AND state='approved' AND expires_at>?)", id, store.Now()).Scan(&found)
 	if err != nil {
 		return "", err
 	}
@@ -222,12 +222,12 @@ func like(q *request) (any, error) {
 	if liked {
 		query = "INSERT OR IGNORE INTO likes VALUES(?,?)"
 	}
-	result, err := q.s.db.Exec(query, id, q.actor.ID)
+	result, err := q.s.visitors.Exec(query, id, q.actor.ID)
 	if err != nil {
 		return nil, err
 	}
 	var count int
-	if err := q.s.db.QueryRow("SELECT count(*) FROM likes WHERE post_id=?", id).Scan(&count); err != nil {
+	if err := q.s.visitors.QueryRow("SELECT count(*) FROM likes WHERE post_id=?", id).Scan(&count); err != nil {
 		return nil, err
 	}
 	if n, _ := result.RowsAffected(); n == 1 {
@@ -251,12 +251,12 @@ func report(q *request) (any, error) {
 	if !q.allow("report:"+q.actor.ID, 20) {
 		return nil, limited
 	}
-	_, err = q.s.db.Exec("INSERT OR IGNORE INTO reports VALUES(?,?,?,?,'open')", store.ID(), id, q.actor.ID, reason)
+	_, err = q.s.visitors.Exec("INSERT OR IGNORE INTO reports VALUES(?,?,?,?,'open')", store.ID(), id, q.actor.ID, reason)
 	q.status = 202
 	return contracts.ReportReceipt{Accepted: true}, err
 }
 func queue(q *request) (any, error) {
-	rows, err := q.s.db.Query(postSelect+`,(SELECT json_group_array(reason) FROM reports WHERE post_id=p.id AND state='open') FROM posts p
+	rows, err := q.s.visitors.Query(postSelect+`,(SELECT json_group_array(reason) FROM reports WHERE post_id=p.id AND state='open') FROM posts p
  WHERE p.expires_at>? AND (p.state='pending' OR EXISTS(SELECT 1 FROM reports WHERE post_id=p.id AND state='open')) ORDER BY p.created_at,p.id LIMIT 100`, "", "", store.Now())
 	if err != nil {
 		return nil, err
@@ -296,14 +296,14 @@ func decision(q *request) (any, error) {
 	id := chi.URLParam(q.Request, "id")
 	var p post
 	var owner string
-	err := q.s.db.QueryRow(postSelect+",p.owner_id FROM posts p WHERE p.id=? AND p.expires_at>?", "", "", id, store.Now()).Scan(append(p.fields(), &owner)...)
+	err := q.s.visitors.QueryRow(postSelect+",p.owner_id FROM posts p WHERE p.id=? AND p.expires_at>?", "", "", id, store.Now()).Scan(append(p.fields(), &owner)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, missing
 	}
 	if err != nil {
 		return nil, err
 	}
-	err = store.Transaction(q.s.db, func(tx *sql.Tx) error {
+	err = store.Transaction(q.s.visitors, func(tx *sql.Tx) error {
 		if in.Decision == "approve" {
 			if _, err := tx.Exec("UPDATE posts SET state='approved' WHERE id=?", id); err != nil {
 				return err
@@ -362,7 +362,7 @@ func (s *Server) removePost(id, kind, state string) {
 	}
 }
 func (s *Server) expirePosts(ms int64) {
-	rows, err := s.db.Query("DELETE FROM posts WHERE expires_at<=? RETURNING id,kind,state", ms)
+	rows, err := s.visitors.Query("DELETE FROM posts WHERE expires_at<=? RETURNING id,kind,state", ms)
 	if err != nil {
 		return
 	}

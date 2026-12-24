@@ -21,7 +21,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	actor, err := q.auth(false)
 	var muted bool
 	if err == nil {
-		err = s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM muted WHERE actor_id=?)", actor.ID).Scan(&muted)
+		err = s.visitors.QueryRow("SELECT EXISTS(SELECT 1 FROM muted WHERE actor_id=?)", actor.ID).Scan(&muted)
 	}
 	epoch := s.hub.Epoch()
 	s.gate.RUnlock()
@@ -87,7 +87,7 @@ func sendCue(q *request) (any, error) {
 			return nil, bad
 		}
 		var item post
-		if err := q.s.db.QueryRow(postSelect+" FROM posts p WHERE p.id=? AND state='approved' AND expires_at>?", "", "", p.ID, now).Scan(item.fields()...); err != nil {
+		if err := q.s.visitors.QueryRow(postSelect+" FROM posts p WHERE p.id=? AND state='approved' AND expires_at>?", "", "", p.ID, now).Scan(item.fields()...); err != nil {
 			return nil, err
 		}
 		cue.PostID = item.ID
