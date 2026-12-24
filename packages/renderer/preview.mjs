@@ -1,0 +1,99 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { build } from 'vite'
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+
+const out = path.resolve(process.env.RENDER_DIR || '.local/renderer')
+const art = path.resolve(process.env.ART_DIR || 'apps/web/public/art')
+const canvas = process.argv.includes('--canvas')
+await fs.mkdir(out, { recursive: true })
+const result = await build({
+  configFile: false,
+  build: { lib: { entry: 'packages/renderer/src/index.ts', formats: ['es'] }, write: false },
+})
+const browser = await chromium.launch({
+  args: canvas ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'],
+})
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') console.log(m.text())
+  })
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/stage.js')
+      return route.fulfill({ body: result[0].output[0].code, contentType: 'text/javascript' })
+    if (/^\/art\/[a-z-]+\.webp$/.test(url.pathname))
+      return route.fulfill({ path: path.join(art, path.basename(url.pathname)), contentType: 'image/webp' })
+    return route.fulfill({
+      body: '<!doctype html><style>*{margin:0}canvas{width:100%;height:100dvh;display:block}</style><canvas></canvas>',
+      contentType: 'text/html',
+    })
+  })
+  await page.goto('http://yozora.test')
+  await page.evaluate(async () => {
+    const { createStage } = await import('/stage.js')
+    window.stage = createStage()
+    await window.stage.init(document.querySelector('canvas'))
+    window.stage.setQuality('high')
+  })
+  const take = async (label, scene, t, width = 1440, height = 810, map = false) => {
+    await page.setViewportSize({ width, height })
+    const stats = await page.evaluate(
+      async ({ scene, t, width, height, map }) => {
+        const stage = window.stage
+        await stage.loadScene(scene, width < height)
+        stage.resize(width, height, 1)
+        const frame = {
+          now: Date.parse('2026-12-31T16:00:00Z') + t,
+          t,
+          year: 2027,
+          seed: 2027,
+          weather: scene === 'winter' ? 'snow' : 'clear',
+          character: scene === 'winter',
+          reduced: false,
+          map,
+        }
+        stage.render({ ...frame, now: frame.now - 1000 })
+        await new Promise((r) => setTimeout(r, 120))
+        stage.render(frame)
+        const el = document.querySelector('canvas')
+        const copy = document.createElement('canvas')
+        copy.width = 150
+        copy.height = 100
+        const c = copy.getContext('2d')
+        c.drawImage(el, 0, 0, 150, 100)
+        const pixels = c.getImageData(0, 0, 150, 100).data
+        const rgb = pixels.filter((_, i) => i % 4 !== 3)
+        return {
+          width: el.width,
+          height: el.height,
+          peak: Math.max(...rgb),
+          light: rgb.reduce((a, b) => a + b, 0) / rgb.length,
+        }
+      },
+      { scene, t, width, height, map },
+    )
+    assert.equal(stats.width, width)
+    assert.equal(stats.height, height)
+    assert(stats.peak > 115 && stats.light > 9)
+    console.log(label, stats)
+    await page.screenshot({ path: path.join(out, label + '.png') })
+  }
+  const ref = -616712000
+  await take('winter', 'winter', ref)
+  await take('coast', 'coast', ref)
+  await take('portrait', 'winter', ref, 390, 844)
+  await take('shore', 'coast', ref, 390, 844)
+  for (const t of [-10000, -1000, 0, 10000, 12000, 23500, 30000]) await take('show' + t, 'winter', t)
+  await take('map', 'winter', ref, 1440, 810, true)
+  await take('portrait-year', 'winter', 12000, 390, 844)
+  await take('coast-year', 'coast', 10000)
+  await page.evaluate(() => window.stage.dispose())
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}
