@@ -85,7 +85,7 @@ func adminSession(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	result := object{"initialized": initialized, "online": q.s.hub.Online()}
+	result := object{"initialized": initialized, "online": q.s.hub.Online(), "targetOnline": q.s.hub.TargetOnline(q.s.site.Load().Event.Key(time.Now(), ""))}
 	a, err := q.auth(true)
 	if err == nil {
 		result["username"] = a.Username

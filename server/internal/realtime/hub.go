@@ -339,3 +339,16 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, actor string, epoch 
 		}
 	}
 }
+
+// TargetOnline counts active sessions once even when several tabs share a visitor.
+func (h *Hub) TargetOnline(key string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	unique := make(map[string]struct{})
+	for p := range h.peers {
+		if p.key == key {
+			unique[p.actor] = struct{}{}
+		}
+	}
+	return len(unique)
+}
