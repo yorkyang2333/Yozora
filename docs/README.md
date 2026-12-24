@@ -18,3 +18,5 @@
 - [TASKS.md · 并行工作单](TASKS.md)
 - [ROADMAP.md · 上海时间发布计划](ROADMAP.md)
 - [ACCEPTANCE.md · 可执行验收清单](ACCEPTANCE.md)
+
+分章文档保留交接时的目标和建议参数。实际构建、验收与未完成范围见[项目说明](../README.md)、[进度表](../TASKS.md)和[验证记录](VALIDATION.md)。资源的重新制作过程见[美术记录](ART-PROMPTS.md)。

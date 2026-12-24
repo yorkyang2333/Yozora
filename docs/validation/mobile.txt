@@ -1,0 +1,2 @@
+webkit 27.2 {"backend":"webgl2","bytes":785509,"assets":["winter-mobile.webp","girl.webp"]}
+chromium 161.0.8219.4 {"backend":"webgl2","bytes":785139,"assets":["winter-mobile.webp","girl.webp"]}

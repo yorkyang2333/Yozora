@@ -1,0 +1,30 @@
+{
+  before: [ 598, 651, 651, 651 ],
+  levels: [
+    [ 646, 698, 651, 651 ],
+    [ 6219, 6020, 651, 651 ],
+    [ 5616, 5580, 651, 651 ],
+    [ 1245, 1750, 651, 651 ],
+    [ 628, 774, 651, 651 ]
+  ],
+  delta: [ 5621, 5369, 0, 0 ],
+  events: [ 1, 1, 1, 0 ],
+  power: 1
+}
+Local pixel burst increment 750
+Long-press, drag cancellation, short tap and scoped broadcast OK
+{
+  before: [ 648, 695, 695, 695 ],
+  levels: [
+    [ 6007, 5029, 695, 696 ],
+    [ 7352, 7592, 695, 696 ],
+    [ 7350, 7576, 695, 696 ],
+    [ 7284, 8086, 695, 696 ],
+    [ 6893, 7829, 695, 695 ]
+  ],
+  delta: [ 6704, 7391, 0, 1 ],
+  events: [ 1, 1, 1, 0 ],
+  power: 1
+}
+Local pixel burst increment 1577
+Long-press, drag cancellation, short tap and scoped broadcast OK

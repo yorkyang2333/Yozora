@@ -1,0 +1,61 @@
+{
+  "chromium": "161.0.8219.4",
+  "measured": [
+    {
+      "scene": "winter",
+      "offset": -616712000,
+      "quality": "standard",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "width": 2160,
+      "height": 1215,
+      "frames": 481,
+      "elapsedMs": 8000,
+      "fps": 60,
+      "frameP95Ms": 16.8,
+      "submitP95Ms": 0.5,
+      "error": 0
+    },
+    {
+      "scene": "coast",
+      "offset": -616712000,
+      "quality": "standard",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "width": 2160,
+      "height": 1215,
+      "frames": 481,
+      "elapsedMs": 8000,
+      "fps": 60,
+      "frameP95Ms": 16.7,
+      "submitP95Ms": 0.2,
+      "error": 0
+    },
+    {
+      "scene": "winter",
+      "offset": 8000,
+      "quality": "standard",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "width": 2160,
+      "height": 1215,
+      "frames": 481,
+      "elapsedMs": 8000,
+      "fps": 60,
+      "frameP95Ms": 16.7,
+      "submitP95Ms": 1.9,
+      "error": 0
+    },
+    {
+      "scene": "coast",
+      "offset": 8000,
+      "quality": "standard",
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "width": 2160,
+      "height": 1215,
+      "frames": 482,
+      "elapsedMs": 8016,
+      "fps": 60,
+      "frameP95Ms": 16.7,
+      "submitP95Ms": 2.8,
+      "error": 0
+    }
+  ]
+}
