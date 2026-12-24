@@ -1,0 +1,1007 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Yozora",
+    "version": "1.0.0",
+    "description": "Same-origin JSON API. Times are UTC milliseconds. Browser requests use session cookies and write-specific headers. WebSocket messages follow events.schema.json."
+  },
+  "servers": [{"url":"/api/v1"}],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "parameters": [],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "servers": [{"url":"/"}]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "ready",
+        "parameters": [],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}},
+          "503": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "servers": [{"url":"/"}]
+      }
+    },
+    "/time": {
+      "get": {
+        "operationId": "time",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TimeSample"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        }
+      }
+    },
+    "/bootstrap": {
+      "get": {
+        "operationId": "bootstrap",
+        "parameters": [],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Bootstrap"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        }
+      }
+    },
+    "/show": {
+      "get": {
+        "operationId": "show",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"oneOf":[{"$ref":"#/components/schemas/Script"},{"type":"null"}]}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        }
+      }
+    },
+    "/session": {
+      "post": {
+        "operationId": "session",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/VisitorSession"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        }
+      }
+    },
+    "/posts": {
+      "get": {
+        "operationId": "posts",
+        "parameters": [
+          {"name":"kind","in":"query","required":true,"schema":{"$ref":"#/components/schemas/PostKind"}},
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":50}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PostPage"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPost",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "201": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Post"}}}},
+          "202": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Post"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"visitor":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PostInput"}}}}
+      }
+    },
+    "/posts/{id}": {
+      "delete": {
+        "operationId": "deletePost",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "204": {"description":"No content"},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"visitor":[]},{"admin":[]}]
+      }
+    },
+    "/posts/{id}/like": {
+      "put": {
+        "operationId": "likePost",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Like"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"visitor":[]}]
+      },
+      "delete": {
+        "operationId": "unlikePost",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Like"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"visitor":[]}]
+      }
+    },
+    "/posts/{id}/reports": {
+      "post": {
+        "operationId": "reportPost",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ReportReceipt"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"visitor":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Report"}}}}
+      }
+    },
+    "/ws": {
+      "get": {
+        "operationId": "socket",
+        "parameters": [],
+        "responses": {
+          "101": {"description":"Upgrade to the WebSocket event stream"},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "x-events": "events.schema.json",
+        "security": [{"visitor":[]}]
+      }
+    },
+    "/admin/session": {
+      "get": {
+        "operationId": "adminSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/AdminSession"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/setup": {
+      "post": {
+        "operationId": "setup",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/AdminSession"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Setup"}}}}
+      }
+    },
+    "/admin/login": {
+      "post": {
+        "operationId": "login",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/AdminSession"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Credentials"}}}}
+      }
+    },
+    "/admin/logout": {
+      "post": {
+        "operationId": "logout",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "204": {"description":"No content"},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}]
+      }
+    },
+    "/admin/settings": {
+      "get": {
+        "operationId": "adminSettings",
+        "parameters": [],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Settings"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}]
+      },
+      "patch": {
+        "operationId": "updateSettings",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
+          {"name":"If-Match","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Settings"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SettingsPatch"}}}}
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "operationId": "adminUsers",
+        "parameters": [],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/UserList"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}]
+      },
+      "post": {
+        "operationId": "createUser",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "201": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/User"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/UserInput"}}}}
+      }
+    },
+    "/admin/queue": {
+      "get": {
+        "operationId": "queue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ReviewQueue"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}]
+      }
+    },
+    "/admin/posts": {
+      "get": {
+        "operationId": "adminPosts",
+        "parameters": [
+          {"name":"kind","in":"query","required":true,"schema":{"$ref":"#/components/schemas/PostKind"}},
+          {"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":50}},
+          {"name":"cursor","in":"query","required":false,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PostPage"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}]
+      }
+    },
+    "/admin/posts/{id}/decision": {
+      "post": {
+        "operationId": "decidePost",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string"}},
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "204": {"description":"No content"},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Decision"}}}}
+      }
+    },
+    "/admin/assets": {
+      "get": {
+        "operationId": "assets",
+        "parameters": [],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AssetList"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}]
+      },
+      "post": {
+        "operationId": "stageAsset",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "201": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Asset"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}],
+        "requestBody": {"required":true,"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/AssetInput"}}}}
+      }
+    },
+    "/admin/releases": {
+      "post": {
+        "operationId": "release",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Settings"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Release"}}}}
+      }
+    },
+    "/admin/cues": {
+      "post": {
+        "operationId": "sendCue",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/CueReceipt"}}}
+          },
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DirectorCue"}}}}
+      }
+    },
+    "/admin/backups": {
+      "post": {
+        "operationId": "backup",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {"description":"Success","content":{"application/zip":{"schema":{"type":"string","format":"binary"}}}},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}]
+      }
+    },
+    "/admin/restore": {
+      "post": {
+        "operationId": "restore",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type":"string","minLength":1,"maxLength":128}
+          },
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RestorePreview"}}}
+          },
+          "204": {"description":"No content"},
+          "default": {
+            "description": "Request rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/APIProblem"}}}
+          }
+        },
+        "security": [{"admin":[]}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/RestoreConfirmation"}},
+            "multipart/form-data": {"schema":{"$ref":"#/components/schemas/RestoreUpload"}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "APIProblem": {
+        "type": "object",
+        "properties": {
+          "code": {"type":"string"},
+          "messageKey": {"type":"string"},
+          "requestId": {"type":"string"},
+          "retryAfterMs": {"type":"integer","format":"int64"}
+        },
+        "required": ["code","messageKey","requestId"],
+        "additionalProperties": false
+      },
+      "Health": {"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false},
+      "TimeSample": {
+        "type": "object",
+        "properties": {"s1":{"type":"integer","format":"int64"},"s2":{"type":"integer","format":"int64"}},
+        "required": ["s1","s2"],
+        "additionalProperties": false
+      },
+      "Scene": {"type":"string","enum":["winter","coast"]},
+      "Weather": {"type":"string","enum":["clear","snow","rain"]},
+      "EventConfig": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","pattern":"^[A-Za-z0-9._-]{1,64}$"},
+          "mode": {"type":"string","enum":["annual","fixed"]},
+          "zone": {"type":"string"},
+          "name": {"type":"string"},
+          "targetMs": {"type":"integer","format":"int64"},
+          "endText": {"type":"string"},
+          "scriptRev": {"type":"integer","format":"int64"}
+        },
+        "required": ["id","mode","zone"],
+        "additionalProperties": false
+      },
+      "SiteDefaults": {
+        "type": "object",
+        "properties": {
+          "scene": {"$ref":"#/components/schemas/Scene"},
+          "weather": {"$ref":"#/components/schemas/Weather"},
+          "character": {"type":"boolean"},
+          "sound": {"type":"boolean"}
+        },
+        "required": ["scene","weather","character","sound"],
+        "additionalProperties": false
+      },
+      "Features": {
+        "type": "object",
+        "properties": {"interaction":{"type":"boolean"},"wishes":{"type":"boolean"},"fireworks":{"type":"boolean"}},
+        "required": ["interaction","wishes","fireworks"],
+        "additionalProperties": false
+      },
+      "Cue": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","pattern":"^[A-Za-z0-9._-]{1,64}$"},
+          "atMs": {"type":"integer","minimum":0,"maximum":179999},
+          "durationMs": {"type":"integer","minimum":0,"maximum":180000},
+          "track": {"type":"string","enum":["camera","light","fx","audio","text"]},
+          "action": {"type":"string","enum":["pan","flash","firework","meteor","bell","tick","caption"]},
+          "args": {"type":"object","additionalProperties":true}
+        },
+        "required": ["id","atMs","durationMs","track","action","args"],
+        "additionalProperties": false
+      },
+      "Script": {
+        "type": "object",
+        "properties": {
+          "version": {"type":"integer","const":1},
+          "id": {"type":"string","pattern":"^[A-Za-z0-9._-]{1,64}$"},
+          "durationMs": {"type":"integer","const":180000},
+          "cues": {"type":"array","items":{"$ref":"#/components/schemas/Cue"},"maxItems":256}
+        },
+        "required": ["version","id","durationMs","cues"],
+        "additionalProperties": false
+      },
+      "VisitorSession": {
+        "type": "object",
+        "properties": {"alias":{"type":"string"},"csrf":{"type":"string"},"expiresAt":{"type":"integer","format":"int64"}},
+        "required": ["alias","csrf","expiresAt"],
+        "additionalProperties": false
+      },
+      "PostKind": {"type":"string","enum":["wish","blessing"]},
+      "Post": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string"},
+          "kind": {"$ref":"#/components/schemas/PostKind"},
+          "alias": {"type":"string"},
+          "body": {"type":"string"},
+          "trajectory": {"type":"string"},
+          "state": {"type":"string","enum":["pending","approved"]},
+          "createdAt": {"type":"integer","format":"int64"},
+          "liked": {"type":"boolean"},
+          "count": {"type":"integer","format":"int64"},
+          "mine": {"type":"boolean"}
+        },
+        "required": ["id","kind","alias","body","state","createdAt","liked","count","mine"],
+        "additionalProperties": false
+      },
+      "PostInput": {
+        "type": "object",
+        "properties": {
+          "kind": {"$ref":"#/components/schemas/PostKind"},
+          "body": {"type":"string"},
+          "alias": {"type":"string"},
+          "anonymous": {"type":"boolean"},
+          "trajectory": {"type":"string"}
+        },
+        "required": ["kind","body","anonymous"],
+        "additionalProperties": false
+      },
+      "PostPage": {
+        "type": "object",
+        "properties": {
+          "items": {"type":"array","items":{"$ref":"#/components/schemas/Post"}},
+          "total": {"type":"integer","format":"int64"},
+          "nextCursor": {"type":"string"}
+        },
+        "required": ["items","total","nextCursor"],
+        "additionalProperties": false
+      },
+      "Like": {
+        "type": "object",
+        "properties": {"liked":{"type":"boolean"},"count":{"type":"integer","format":"int64"}},
+        "required": ["liked","count"],
+        "additionalProperties": false
+      },
+      "Report": {
+        "type": "object",
+        "properties": {"reason":{"type":"string"}},
+        "required": ["reason"],
+        "additionalProperties": false
+      },
+      "ReportReceipt": {
+        "type": "object",
+        "properties": {"accepted":{"type":"boolean"}},
+        "required": ["accepted"],
+        "additionalProperties": false
+      },
+      "Role": {"type":"string","enum":["owner","director","moderator"]},
+      "AdminSession": {
+        "type": "object",
+        "properties": {
+          "initialized": {"type":"boolean"},
+          "role": {"$ref":"#/components/schemas/Role"},
+          "username": {"type":"string"},
+          "csrf": {"type":"string"},
+          "expiresAt": {"type":"integer","format":"int64"},
+          "online": {"type":"integer","format":"int64"},
+          "targetOnline": {"type":"integer","format":"int64"}
+        },
+        "required": ["initialized","online","targetOnline"],
+        "additionalProperties": false
+      },
+      "Credentials": {
+        "type": "object",
+        "properties": {"username":{"type":"string"},"password":{"type":"string","minLength":10,"maxLength":128}},
+        "required": ["password"],
+        "additionalProperties": false
+      },
+      "User": {
+        "type": "object",
+        "properties": {"username":{"type":"string"},"role":{"$ref":"#/components/schemas/Role"}},
+        "required": ["username","role"],
+        "additionalProperties": false
+      },
+      "UserList": {
+        "type": "object",
+        "properties": {"items":{"type":"array","items":{"$ref":"#/components/schemas/User"}}},
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "Decision": {
+        "type": "object",
+        "properties": {"decision":{"type":"string","enum":["approve","reject","remove","mute"]},"reason":{"type":"string"}},
+        "required": ["decision","reason"],
+        "additionalProperties": false
+      },
+      "ReviewQueue": {
+        "type": "object",
+        "properties": {"items":{"type":"array","items":{"$ref":"#/components/schemas/ReviewPost"}}},
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "AssetKind": {"type":"string","enum":["winter","winter-mobile","coast","coast-mobile","girl","girl-coast","music"]},
+      "Asset": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string"},
+          "kind": {"$ref":"#/components/schemas/AssetKind"},
+          "digest": {"type":"string"},
+          "url": {"type":"string"},
+          "state": {"type":"string","enum":["staged","active","archived"]},
+          "size": {"type":"integer","format":"int64"}
+        },
+        "required": ["id","kind","digest","url","state","size"],
+        "additionalProperties": false
+      },
+      "AssetList": {
+        "type": "object",
+        "properties": {"items":{"type":"array","items":{"$ref":"#/components/schemas/Asset"}}},
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "AssetInput": {
+        "type": "object",
+        "properties": {"kind":{"$ref":"#/components/schemas/AssetKind"},"file":{"type":"string","format":"binary"}},
+        "required": ["kind","file"],
+        "additionalProperties": false
+      },
+      "Release": {
+        "type": "object",
+        "properties": {"id":{"type":"string"},"kind":{"$ref":"#/components/schemas/AssetKind"}},
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1,
+        "maxProperties": 1
+      },
+      "Firework": {
+        "type": "object",
+        "properties": {
+          "x": {"type":"number","minimum":0,"maximum":1},
+          "y": {"type":"number","minimum":0,"maximum":1},
+          "power": {"type":"number","minimum":0,"maximum":1},
+          "color": {"type":"string"},
+          "shape": {"type":"string","enum":["chrysanthemum","willow","star","heart"]},
+          "seed": {"type":"integer","format":"int64"},
+          "clientId": {"type":"string"}
+        },
+        "required": ["x","y","power","color","shape","seed"],
+        "additionalProperties": false
+      },
+      "DirectorCue": {
+        "type": "object",
+        "properties": {
+          "eventKey": {"type":"string"},
+          "type": {"type":"string","enum":["meteor","firework","pin","camera","scene","weather"]},
+          "payload": {"type":"object","additionalProperties":true},
+          "zone": {"type":"string"},
+          "executeAtMs": {"type":"integer","format":"int64"},
+          "expiresAtMs": {"type":"integer","format":"int64"}
+        },
+        "required": ["eventKey","type","payload","executeAtMs","expiresAtMs"],
+        "additionalProperties": false
+      },
+      "CueReceipt": {"type":"object","properties":{"cueId":{"type":"string"}},"required":["cueId"],"additionalProperties":false},
+      "RestoreUpload": {
+        "type": "object",
+        "properties": {"file":{"type":"string","format":"binary"},"dryRun":{"type":"string","const":"true"}},
+        "required": ["file","dryRun"],
+        "additionalProperties": false
+      },
+      "RestoreConfirmation": {
+        "type": "object",
+        "properties": {"confirmToken":{"type":"string"}},
+        "required": ["confirmToken"],
+        "additionalProperties": false
+      },
+      "RestorePreview": {
+        "type": "object",
+        "properties": {
+          "confirmToken": {"type":"string"},
+          "revision": {"type":"integer","format":"int64"},
+          "posts": {"type":"integer","format":"int64"},
+          "assets": {"type":"integer","format":"int64"},
+          "admins": {"type":"integer","format":"int64"}
+        },
+        "required": ["confirmToken","revision","posts","assets","admins"],
+        "additionalProperties": false
+      },
+      "PublicSettings": {
+        "type": "object",
+        "properties": {
+          "revision": {"type":"integer","format":"int64"},
+          "event": {"$ref":"#/components/schemas/EventConfig"},
+          "defaults": {"$ref":"#/components/schemas/SiteDefaults"},
+          "features": {"$ref":"#/components/schemas/Features"},
+          "assetRev": {"type":"integer","format":"int64"},
+          "script": {"$ref":"#/components/schemas/Script"},
+          "assets": {"type":"object","additionalProperties":{"type":"string"}}
+        },
+        "required": ["revision","event","defaults","features","assetRev"],
+        "additionalProperties": false
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "revision": {"type":"integer","format":"int64"},
+          "event": {"$ref":"#/components/schemas/EventConfig"},
+          "defaults": {"$ref":"#/components/schemas/SiteDefaults"},
+          "features": {"$ref":"#/components/schemas/Features"},
+          "assetRev": {"type":"integer","format":"int64"},
+          "script": {"$ref":"#/components/schemas/Script"},
+          "assets": {"type":"object","additionalProperties":{"type":"string"}},
+          "moderation": {"type":"string","enum":["manual","keyword"]},
+          "keywords": {"type":"array","items":{"type":"string"}}
+        },
+        "required": ["revision","event","defaults","features","assetRev"],
+        "additionalProperties": false
+      },
+      "SettingsPatch": {
+        "type": "object",
+        "properties": {
+          "revision": {"type":"integer","format":"int64"},
+          "event": {"$ref":"#/components/schemas/EventConfig"},
+          "defaults": {"$ref":"#/components/schemas/DefaultsPatch"},
+          "features": {"$ref":"#/components/schemas/FeaturesPatch"},
+          "assetRev": {"type":"integer","format":"int64"},
+          "script": {"oneOf":[{"$ref":"#/components/schemas/Script"},{"type":"null"}]},
+          "assets": {"type":"object","additionalProperties":{"type":"string"}},
+          "moderation": {"type":"string","enum":["manual","keyword"]},
+          "keywords": {"type":"array","items":{"type":"string"}}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "Bootstrap": {
+        "type": "object",
+        "properties": {
+          "revision": {"type":"integer","format":"int64"},
+          "event": {"$ref":"#/components/schemas/EventConfig"},
+          "defaults": {"$ref":"#/components/schemas/SiteDefaults"},
+          "features": {"$ref":"#/components/schemas/Features"},
+          "assetRev": {"type":"integer","format":"int64"},
+          "script": {"$ref":"#/components/schemas/Script"},
+          "assets": {"type":"object","additionalProperties":{"type":"string"}},
+          "scenes": {"type":"array","items":{"$ref":"#/components/schemas/Scene"}},
+          "showUrl": {"type":"string"},
+          "baseUrl": {"type":"string"}
+        },
+        "required": ["revision","event","defaults","features","assetRev","scenes","showUrl","baseUrl"],
+        "additionalProperties": false
+      },
+      "Setup": {
+        "type": "object",
+        "properties": {
+          "username": {"type":"string"},
+          "password": {"type":"string","minLength":10,"maxLength":128},
+          "token": {"type":"string"}
+        },
+        "required": ["token","password"],
+        "additionalProperties": false
+      },
+      "UserInput": {
+        "type": "object",
+        "properties": {
+          "username": {"type":"string"},
+          "password": {"type":"string","minLength":10,"maxLength":128},
+          "role": {"type":"string","enum":["moderator","director"]}
+        },
+        "required": ["username","password","role"],
+        "additionalProperties": false
+      },
+      "ReviewPost": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string"},
+          "kind": {"$ref":"#/components/schemas/PostKind"},
+          "alias": {"type":"string"},
+          "body": {"type":"string"},
+          "trajectory": {"type":"string"},
+          "state": {"type":"string","enum":["pending","approved"]},
+          "createdAt": {"type":"integer","format":"int64"},
+          "liked": {"type":"boolean"},
+          "count": {"type":"integer","format":"int64"},
+          "mine": {"type":"boolean"},
+          "reports": {"type":"array","items":{"type":"string"}}
+        },
+        "required": ["id","kind","alias","body","state","createdAt","liked","count","mine","reports"],
+        "additionalProperties": false
+      },
+      "DefaultsPatch": {
+        "type": "object",
+        "properties": {
+          "scene": {"$ref":"#/components/schemas/Scene"},
+          "weather": {"$ref":"#/components/schemas/Weather"},
+          "character": {"type":"boolean"},
+          "sound": {"type":"boolean"}
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "FeaturesPatch": {
+        "type": "object",
+        "properties": {"interaction":{"type":"boolean"},"wishes":{"type":"boolean"},"fireworks":{"type":"boolean"}},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "visitor": {"type":"apiKey","in":"cookie","name":"yozora_visitor"},
+      "admin": {"type":"apiKey","in":"cookie","name":"yozora_admin"}
+    }
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yozora WebSocket v1",
+  "oneOf": [{"$ref":"#/$defs/Hello"},{"$ref":"#/$defs/Intent"},{"$ref":"#/$defs/Ping"},{"$ref":"#/$defs/Envelope"}],
+  "$defs": {
+    "Hello": {
+      "type": "object",
+      "properties": {
+        "type": {"const":"hello"},
+        "v": {"const":1},
+        "eventKey": {"type":"string"},
+        "zone": {"type":"string"},
+        "lastSeq": {"type":"integer","format":"int64"}
+      },
+      "required": ["type","v","eventKey"],
+      "additionalProperties": false
+    },
+    "Intent": {
+      "type": "object",
+      "properties": {
+        "type": {"const":"intent"},
+        "clientId": {"type":"string","minLength":1,"maxLength":80},
+        "payload": {"$ref":"#/$defs/FireworkInput"}
+      },
+      "required": ["type","clientId","payload"],
+      "additionalProperties": false
+    },
+    "Ping": {"type":"object","properties":{"type":{"const":"ping"}},"required":["type"],"additionalProperties":false},
+    "Presence": {
+      "type": "object",
+      "properties": {"online":{"type":"integer","format":"int64"}},
+      "required": ["online"],
+      "additionalProperties": false
+    },
+    "LiveCue": {
+      "type": "object",
+      "properties": {
+        "type": {"type":"string","enum":["meteor","firework","pin","camera","scene","weather"]},
+        "payload": {"type":"object","additionalProperties":true}
+      },
+      "required": ["type","payload"],
+      "additionalProperties": false
+    },
+    "Snapshot": {
+      "type": "object",
+      "properties": {
+        "online": {"type":"integer","format":"int64"},
+        "effectiveSettings": {"$ref":"openapi.yaml#/components/schemas/PublicSettings"},
+        "activeCues": {"type":"array","items":{"$ref":"#/$defs/Envelope"}}
+      },
+      "required": ["online","effectiveSettings","activeCues"],
+      "additionalProperties": false
+    },
+    "PostRemoved": {
+      "type": "object",
+      "properties": {"id":{"type":"string"},"kind":{"$ref":"openapi.yaml#/components/schemas/PostKind"}},
+      "required": ["id","kind"],
+      "additionalProperties": false
+    },
+    "LikeUpdate": {
+      "type": "object",
+      "properties": {"id":{"type":"string"},"count":{"type":"integer","format":"int64"}},
+      "required": ["id","count"],
+      "additionalProperties": false
+    },
+    "Envelope": {
+      "type": "object",
+      "properties": {
+        "v": {"const":1},
+        "type": {
+          "type": "string",
+          "enum": ["snapshot","presence","post.add","post.remove","like.update","cue","firework","settings.changed","pong"]
+        },
+        "id": {"type":"string"},
+        "seq": {"type":"integer","format":"int64"},
+        "eventKey": {"type":"string"},
+        "executeAtMs": {"type":"integer","format":"int64"},
+        "expiresAtMs": {"type":"integer","format":"int64"},
+        "payload": {},
+        "online": {"type":"integer","format":"int64"},
+        "activeCues": {"type":"array","items":{"$ref":"#/$defs/Envelope"}},
+        "effectiveSettings": {"$ref":"openapi.yaml#/components/schemas/PublicSettings"}
+      },
+      "required": ["v","type","id","seq","eventKey","executeAtMs","expiresAtMs","payload"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"type":{"const":"snapshot"}}},
+          "then": {"properties":{"payload":{"$ref":"#/$defs/Snapshot"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"presence"}}},
+          "then": {"properties":{"payload":{"$ref":"#/$defs/Presence"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"post.add"}}},
+          "then": {"properties":{"payload":{"$ref":"openapi.yaml#/components/schemas/Post"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"post.remove"}}},
+          "then": {"properties":{"payload":{"$ref":"#/$defs/PostRemoved"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"like.update"}}},
+          "then": {"properties":{"payload":{"$ref":"#/$defs/LikeUpdate"}}}
+        },
+        {"if":{"properties":{"type":{"const":"cue"}}},"then":{"properties":{"payload":{"$ref":"#/$defs/LiveCue"}}}},
+        {
+          "if": {"properties":{"type":{"const":"firework"}}},
+          "then": {"properties":{"payload":{"$ref":"openapi.yaml#/components/schemas/Firework"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"settings.changed"}}},
+          "then": {"properties":{"payload":{"$ref":"openapi.yaml#/components/schemas/PublicSettings"}}}
+        },
+        {"if":{"properties":{"type":{"const":"pong"}}},"then":{"properties":{"payload":{"type":"null"}}}}
+      ]
+    },
+    "FireworkInput": {
+      "type": "object",
+      "properties": {
+        "x": {"type":"number","minimum":0,"maximum":1},
+        "y": {"type":"number","minimum":0,"maximum":1},
+        "power": {"type":"number","minimum":0,"maximum":1},
+        "color": {"type":"string"},
+        "shape": {"type":"string","enum":["chrysanthemum","willow","star","heart"]},
+        "seed": {"type":"integer","format":"int64"},
+        "clientId": {"type":"string"}
+      },
+      "required": ["x","y","power","color","shape"],
+      "additionalProperties": false
+    }
+  }
+}
