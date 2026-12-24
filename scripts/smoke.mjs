@@ -20,6 +20,11 @@ const compose = (...args) =>
     stdio: ['ignore', 'pipe', 'inherit'],
   })
 const origin = 'http://127.0.0.1:' + port
+// Synchronous Compose calls block Node from processing socket closures during restart.
+// Keep the smoke client's connection pool empty, including the initial readiness check.
+const request = (path, { headers, ...options } = {}) =>
+  fetch(origin + path, { ...options, headers: { ...headers, Connection: 'close' } })
+
 let cookie = '',
   csrf = ''
 async function api(route, body, method = 'POST', revision, expected = 200) {
@@ -27,7 +32,7 @@ async function api(route, body, method = 'POST', revision, expected = 200) {
   if (revision !== undefined) headers['If-Match'] = String(revision)
   const multipart = body instanceof FormData
   if (!multipart) headers['Content-Type'] = 'application/json'
-  const response = await fetch(origin + '/api/v1/' + route, {
+  const response = await request('/api/v1/' + route, {
     method,
     headers,
     body: multipart ? body : JSON.stringify(body),
@@ -42,7 +47,7 @@ async function api(route, body, method = 'POST', revision, expected = 200) {
 }
 try {
   compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '70')
-  assert.equal((await fetch(origin + '/readyz')).status, 200)
+  assert.equal((await request('/readyz')).status, 200)
   const token = compose('logs', '--no-color', 'yozora').match(/#setup=([\w-]+)/)?.[1]
   assert(token)
   const credentials = { username: 'Admin', password: randomUUID() }
