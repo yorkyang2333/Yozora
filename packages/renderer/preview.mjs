@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 const out = path.resolve(process.env.RENDER_DIR || '.local/renderer')
 const art = path.resolve(process.env.ART_DIR || 'apps/web/public/art')
 const canvas = process.argv.includes('--canvas')
+const quality = process.env.QUALITY ?? 'standard'
 await fs.mkdir(out, { recursive: true })
 const result = await build({
   configFile: false,
@@ -34,12 +35,15 @@ try {
     })
   })
   await page.goto('http://yozora.test')
-  await page.evaluate(async () => {
+  await page.evaluate(async (quality) => {
     const { createStage } = await import('/stage.js')
     window.stage = createStage()
     await window.stage.init(document.querySelector('canvas'))
-    window.stage.setQuality('high')
-  })
+    window.stage.setQuality(quality)
+  }, quality)
+  const mode = await page.evaluate(() => document.querySelector('canvas').dataset.renderer)
+  console.log('Renderer', mode)
+  assert.equal(mode, canvas ? 'canvas2d' : 'webgl2')
   const take = async (label, scene, t, width = 1440, height = 810, map = false) => {
     await page.setViewportSize({ width, height })
     const stats = await page.evaluate(
@@ -92,6 +96,69 @@ try {
   await take('map', 'winter', ref, 1440, 810, true)
   await take('portrait-year', 'winter', 12000, 390, 844)
   await take('coast-year', 'coast', 10000)
+  if (process.argv.includes('--stress')) {
+    const stats = await page.evaluate(async () => {
+      const stage = window.stage
+      const el = document.querySelector('canvas')
+      const gl = el.getContext('webgl2')
+      let balance = 0
+      if (gl) {
+        const create = gl.createTexture.bind(gl)
+        const destroy = gl.deleteTexture.bind(gl)
+        gl.createTexture = () => {
+          balance++
+          return create()
+        }
+        gl.deleteTexture = (tex) => {
+          balance--
+          destroy(tex)
+        }
+      }
+      const totals = []
+      for (let i = 0; i < 20; i++) {
+        const portrait = i % 4 > 1
+        await stage.loadScene(i % 2 ? 'winter' : 'coast', portrait)
+        stage.resize(portrait ? 320 : 960, portrait ? 568 : 540, 1)
+        stage.render({
+          t: 10000,
+          now: 1798732810000,
+          year: 2027,
+          seed: 2027,
+          character: true,
+          weather: 'clear',
+          reduced: false,
+          map: false,
+        })
+        gl?.finish()
+        totals.push(balance)
+      }
+      return { totals, error: gl?.getError() ?? 0 }
+    })
+    console.log('Scene changes', stats)
+    assert.equal(stats.error, 0)
+    assert(Math.max(...stats.totals.slice(3)) - Math.min(...stats.totals.slice(3)) <= 1)
+    if (!canvas) {
+      await page.evaluate(() => {
+        const gl = document.querySelector('canvas').getContext('webgl2')
+        window.reset = gl.getExtension('WEBGL_lose_context')
+        window.reset.loseContext()
+      })
+      await page.waitForFunction(() => document.querySelectorAll('canvas').length === 2)
+      await page.screenshot({ path: path.join(out, 'lost.png') })
+      await page.evaluate(() => window.reset.restoreContext())
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('canvas').length === 1 &&
+          document.querySelector('canvas').dataset.renderer === 'webgl2',
+      )
+      await page.screenshot({ path: path.join(out, 'restored.png') })
+      assert.equal(
+        await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getError()),
+        0,
+      )
+      console.log('Context loss and restore OK')
+    }
+  }
   await page.evaluate(() => window.stage.dispose())
   assert.deepEqual(errors, [])
 } finally {

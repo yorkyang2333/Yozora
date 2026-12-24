@@ -37,9 +37,49 @@ function samplePath(text: string) {
   return cached
 }
 
+// The low-frequency halo is rasterized just once for the current year, separately from
+// the animated particle pool. Keep fine golden grains even on the 3,000-particle tier.
+function yearHalo(text: string, seed: number) {
+  const surface = document.createElement('canvas')
+  const w = (surface.width = 1230)
+  const h = (surface.height = 510)
+  const c = surface.getContext('2d')!
+  const random = sequence(seed ^ (Number(text) * 439))
+  const points = samplePath(text)
+  c.save()
+  c.translate(w / 2, h / 2)
+  c.transform(3.195, 0, -0.63261, 3, 0, 0)
+  c.translate(-(text.length * 82 - 6) / 2, -50)
+  c.shadowColor = '#ff9136'
+  c.shadowBlur = 29
+  c.fillStyle = '#ffa33b'
+  c.globalAlpha = 0.24
+  for (const d of text) {
+    c.fill(new Path2D(paths[d]), 'evenodd')
+    c.translate(82, 0)
+  }
+  c.restore()
+  c.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < 17500; i++) {
+    const p = Math.floor(random() * points.length * 0.5) * 2
+    const y = points[p + 1] + random() - 50
+    const x = points[p] + random() - (text.length * 82 - 6) / 2 - y * 0.198
+    const size = 0.66 + random() ** 2 * 1.6
+    const spread = 2.9 + random() ** 5 * 96
+    const px = w * 0.5 + x * 3.195 + (random() - 0.5) * spread,
+      py = h * 0.5 + y * 3 + (random() - 0.5) * spread
+    c.globalAlpha = (0.36 + 0.63 * random()) * (1 - 0.006 * spread)
+    c.fillStyle = i % 3 ? '#ffb054' : '#fff7dc'
+    c.fillRect(px, py, size, size)
+  }
+  return surface
+}
+
 // A single stable assignment per character lets replay seek directly to any instant.
 export class ParticleType {
   private key = ''
+  private halo?: HTMLCanvasElement
+  private haloKey = ''
   private anchors = new Float32Array()
 
   private assign(text: string, count: number, seed: number) {
@@ -68,7 +108,7 @@ export class ParticleType {
     const { width: w, height: h, f } = s
     const year = f.t >= 0
     const portrait = w < h
-    const count = Math.round(Math.min(tier.particles * (year ? 0.46 : 0.7), year ? 14900 : 8850))
+    const count = Math.round(Math.min(tier.particles * (year ? 0.349 : 0.7), year ? 8400 : 8000))
     this.assign(text, count, f.seed)
     const pct = year ? 0.221 : 0.278
     const target = year
@@ -83,7 +123,10 @@ export class ParticleType {
     const implode = year || f.reduced ? 1 : smooth(0, -180, f.t)
     const form = year ? 0 : clamp(1 - (Math.ceil(-clock) + clock) / 0.16)
     if (year && !f.reduced && tier.name !== 'low') orbit(out, s, unit, fade * smooth(1700, 3600, f.t))
-    const radiusScale = Math.max(0.65, unit * Math.sqrt((year ? 5900 : 2110) / count))
+    const radiusScale = Math.max(
+      0.54,
+      unit * Math.min(year ? 1.035 : 1.53, Math.sqrt((year ? 4300 : 2110) / count)),
+    )
     const p = this.anchors
     for (let i = 0; i < count; i++) {
       const j = i * stride
@@ -94,7 +137,7 @@ export class ParticleType {
         pick = p[j + 6]
       const drift = Math.sin(spin + clock * (2 + freq * 2.9))
       const intensity = 0.5 + 0.5 * Math.cos(spin * 0.7 + clock * (3 + v * 5))
-      const scatter = v > 0.86 ? (v - 0.86) * 110 : 1.35
+      const scatter = v > 0.86 ? (v - 0.86) * 152 : 1.37
       const xx = (p[j] - (year ? p[j + 1] * 0.198 : 0)) * sx
       const yy = p[j + 1] * unit
       let x = xx,
@@ -112,7 +155,7 @@ export class ParticleType {
       x += unit * scatter * (0.72 + 0.27 * drift) * Math.cos(angle) * implode
       y += unit * scatter * (0.72 + 0.27 * drift) * Math.sin(angle) * implode
       const r = radiusScale * (0.39 + freq ** 3 * 1.1) * (1 + 0.16 * drift)
-      const brightness = (0.43 + 1.6 * intensity) * fade * (v > 0.86 ? 0.56 : 1)
+      const brightness = (0.38 + 1.55 * intensity) * fade * (v > 0.86 ? 0.63 : 1) * (year ? 0.81 : 1)
       const color = palette[Math.floor(pick * palette.length)]
       const flare = freq > 0.95 && intensity > 0.67 ? 0.47 : 0
       out.add(cx + x, cy + y, r, color, brightness, flare)
@@ -123,13 +166,30 @@ export class ParticleType {
       out.add(cx, cy, unit * 90, 0xffc88f, power, -1)
       out.add(cx, cy, unit * 8, 0xffe1a3, (1 - implode) * 1.6, 1)
     }
+    if (year && clock > 1) {
+      const key = text + ':' + f.seed
+      if (!this.halo || this.haloKey !== key) {
+        this.halo = yearHalo(text, f.seed)
+        this.haloKey = key
+      }
+      const w = (this.halo.width * unit) / 3
+      const h = (this.halo.height * unit) / 3
+      return {
+        image: this.halo,
+        x: cx - w * 0.5,
+        y: cy - h * 0.5,
+        w,
+        h,
+        alpha: fade * smooth(1.2, 2.8, clock),
+      }
+    }
   }
 }
 
 function orbit(out: Lights, s: Shot, unit: number, a: number) {
   if (a === 0) return
   const t = (s.f.t - 10000) * 0.00024
-  const n = 760
+  const n = 900
   for (let i = 0; i < n; i++) {
     const p = i / n
     const theta = TAU * (0.438 - 0.615 * p)
@@ -137,10 +197,10 @@ function orbit(out: Lights, s: Shot, unit: number, a: number) {
     const offset = (z - 0.5) * 3.7 * unit
     const x = Math.cos(theta) * 207 * unit + offset
     const y = (Math.sin(theta) * 23 + 47) * unit + offset - x * 0.082
-    const strength = a * (0.34 + 0.64 * Math.cos(t * 6 + i * 19)) * (1 - smooth(0.71, 1, p))
+    const strength = a * (0.62 + 0.37 * Math.cos(t * 6 + i * 19)) * (1 - smooth(0.71, 1, p))
     const cx = s.width * 0.5 + x,
       cy = s.height * (s.width < s.height ? 0.362 : 0.334) + y
-    out.add(cx, cy, unit * (0.24 + z * 0.39), 0xffcb77, strength)
+    out.add(cx, cy, unit * (0.31 + z * 0.39), 0xffcb77, strength)
   }
   const theta = 0.49 - 0.12 * Math.sin(t)
   const x = Math.cos(theta) * 207 * unit

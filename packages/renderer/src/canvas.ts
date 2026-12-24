@@ -30,7 +30,7 @@ function lights(c: CanvasRenderingContext2D, lights: Lights) {
       a = p[i + 6],
       shine = p[i + 7]
     c.globalAlpha = clamp(a)
-    if (shine < 0) {
+    if (shine === -1 || shine === -0.4) {
       const g = c.createRadialGradient(x, y, 0, x, y, r)
       g.addColorStop(0, color)
       g.addColorStop(1, color + '00')
@@ -38,11 +38,16 @@ function lights(c: CanvasRenderingContext2D, lights: Lights) {
       c.fillRect(x - r, y - r, r * 2, r * 2)
     } else if (Math.abs(u) + Math.abs(v) > 0.4) {
       c.strokeStyle = color
-      c.lineWidth = r * 1.19
+      c.lineWidth = r * (shine < -1 ? 1.43 : 1.24)
       c.beginPath()
       c.moveTo(x, y)
       c.lineTo(x + u, y + v)
       c.stroke()
+      if (shine < -1) {
+        c.globalAlpha = clamp(a * 0.18)
+        c.lineWidth = r * 4
+        c.stroke()
+      }
     } else {
       c.fillStyle = color
       c.beginPath()
@@ -66,15 +71,17 @@ export class CanvasBackend implements Backend {
     if (this.image === image && this.masked) return this.masked
     const cel = document.createElement('canvas')
     const w = (cel.width = image.naturalWidth)
-    const h = (cel.height = image.naturalHeight)
+    const h = image.naturalHeight
+    cel.height = Math.round(h * 1.31)
     const ctx = cel.getContext('2d')!
     ctx.drawImage(image, 0, 0)
-    const alpha = ctx.createLinearGradient(0, h * 0.78, 0, h)
+    ctx.drawImage(image, 0, h - 4, w, 4, 0, h, w, h * 0.31)
+    const alpha = ctx.createLinearGradient(0, h * 1.11, 0, h * 1.31)
     alpha.addColorStop(0, '#000')
     alpha.addColorStop(1, '#0000')
     ctx.globalCompositeOperation = 'destination-in'
     ctx.fillStyle = alpha
-    ctx.fillRect(0, 0, w, h)
+    ctx.fillRect(0, 0, w, cel.height)
     this.image = image
     this.masked = cel
     return cel
@@ -87,7 +94,7 @@ export class CanvasBackend implements Backend {
   draw(s: Shot, l: Layers) {
     const { width: w, height: h, rect: r, art, girl } = s
     const c = this.c
-    c.imageSmoothingQuality = 'high'
+    c.imageSmoothingQuality = 'medium'
     c.setTransform(l.density, 0, 0, l.density, 0, 0)
     c.fillStyle = '#030f28'
     c.fillRect(0, 0, w, h)
@@ -145,7 +152,13 @@ export class CanvasBackend implements Backend {
     if (girl && art?.girl) {
       c.globalAlpha = girl.alpha
       const frame = turnAt(s) && l.turn ? l.turn : art.girl
-      c.drawImage(art.portrait ? this.portrait(frame) : frame, girl.x, girl.y, girl.w, girl.h)
+      c.drawImage(
+        art.portrait ? this.portrait(frame) : frame,
+        girl.x,
+        girl.y,
+        girl.w,
+        girl.h * (art.portrait ? 1.31 : 1),
+      )
       c.globalAlpha = 1
     }
     if (s.dark > 0) {
@@ -156,6 +169,12 @@ export class CanvasBackend implements Backend {
     if (glow > 0 || s.flash > 0) {
       c.fillStyle = 'rgba(255,199,143,' + clamp(s.flash * 0.23 + glow * 0.056, 0, 0.31) + ')'
       c.fillRect(0, 0, w, h)
+    }
+    if (l.dust) {
+      const { image, x, y, w, h, alpha } = l.dust
+      c.globalAlpha = alpha
+      c.drawImage(image, x, y, w, h)
+      c.globalAlpha = 1
     }
     lights(c, l.front)
   }

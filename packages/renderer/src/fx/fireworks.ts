@@ -122,6 +122,12 @@ export class Pyrotechnics {
         const score = (sh: Shell) =>
           sh.power * (f.now < sh.at ? 0.24 : 1) * (1 - smooth(1050, lifetime(sh.shape), f.now - sh.at))
         active.sort((a, b) => score(b) - score(a))
+        // Always keep a visible burst on each side when reducing shell count.
+        const primary = active[0]
+        const companion = active.findIndex(
+          (shell, i) => i > 0 && f.now >= shell.at && (shell.x - 0.5) * (primary.x - 0.5) < 0,
+        )
+        if (companion >= tier.shells) active[tier.shells - 1] = active[companion]
         active.length = tier.shells
       }
     }
@@ -185,14 +191,14 @@ function bloom(out: Lights, s: Shot, shell: Shell, age: number, budget: number) 
   const x0 = shell.x * w
   const y0 = shell.y * h
   const r = Math.min(h, w * 1.08) * (main ? 0.345 : 0.034 + power * (willow ? 0.19 : 0.166))
-  const burn = (1 - smooth(0.34, lifetime(shape) / 1000, age)) * (1 - s.map)
+  const burn = (1 - smooth(willow ? 1.12 : 0.77, lifetime(shape) / 1000, age)) * (1 - s.map)
   const flash = Math.exp(-age * 7)
-  out.add(x0, y0, r * 0.79, tintRgb, (0.14 + flash * 0.42) * burn, -1)
+  out.add(x0, y0, r * 0.79, tintRgb, (0.24 + flash * 0.36) * burn, -1)
   out.add(x0, y0, r * 0.155, tintRgb, flash * 1.24, -1)
   out.add(x0, y0, r * 0.042, 0xfff6da, flash * 1.84, 1.22)
-  const segments = willow ? 11 : stencil ? 2 : 5
+  const segments = willow ? (budget > 740 ? 14 : 9) : stencil ? 2 : 5
   const n = Math.min(willow ? 116 : stencil ? 200 : 125, Math.floor((budget - 3) / (segments + 2)))
-  const max = willow ? 1.35 : stencil ? 0.08 : 0.55
+  const max = willow ? 1.28 : stencil ? 0.08 : 1.16
   const tail = Math.min(age, max)
   for (let i = 0; i < n; i++) {
     const base = seed + 19 * i
@@ -204,12 +210,12 @@ function bloom(out: Lights, s: Shot, shell: Shell, age: number, budget: number) 
     const dx = Math.cos(a),
       dy = Math.sin(a)
     const glow = 0.44 + 0.56 * noise(base + 7)
-    const energy = (stencil ? 1 : 0.73 + 0.27 * Math.sin(flicker * 6 + age * (12 + z * 16))) * burn
+    const energy = (stencil ? 1 : 0.73 + 0.27 * Math.sin(flicker * 6 + age * (9 + z * 12))) * burn
     const bright = rr > 0.9 ? 0xffe8cb : tintRgb
     const rad = unit * (0.62 + 0.66 * flicker + 0.31 * power)
-    const mass = willow ? 0.37 + 0.24 * u : stencil ? 0.069 : 0.109 + 0.053 * z
+    const mass = willow ? 0.29 + 0.17 * u : stencil ? 0.069 : 0.109 + 0.053 * z
     const drag = willow ? 1.95 : stencil ? 4.1 : 2.65
-    const size = r * (0.91 + 0.22 * rr) * (stencil ? 1 : Math.sqrt(1 - z * z))
+    const size = r * (willow ? 0.91 + 0.26 * rr : 0.91 + 0.22 * rr) * (stencil ? 1 : Math.sqrt(1 - z * z))
     let vx = dx * size
     let vy = dy * size
     if (shape === 'heart') {
@@ -240,10 +246,10 @@ function bloom(out: Lights, s: Shot, shell: Shell, age: number, budget: number) 
         out.add(
           x,
           y,
-          rad * (willow ? 1.18 : 0.98),
+          rad * (willow ? 1.43 : 1.17),
           tintRgb,
-          energy * glow * (1.1 - u * 0.82) * glitter,
-          0,
+          energy * glow * (willow ? 1.12 + 0.54 * u : 2.01 - u * 1.47) * glitter,
+          willow ? -2 : 0,
           tx - x,
           ty - y,
         )
