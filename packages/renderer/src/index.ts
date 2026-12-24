@@ -1,5 +1,6 @@
 import type { Firework, Quality, RenderFrame, Scene, Stage } from '@yozora/contracts'
 import type { Backend, Layers } from './backend'
+import { GLBackend } from './gl'
 import { CanvasBackend } from './canvas'
 import { clamp, mix } from './math'
 import { AdaptiveQuality } from './quality'
@@ -52,10 +53,63 @@ class NightStage implements Stage {
   private chartRequested = false
   private turnRequested = false
 
+  private active!: HTMLCanvasElement
+  private gl?: WebGL2RenderingContext
+
+  private lost = (event: Event) => {
+    event.preventDefault()
+    this.fallback()
+    if (this.last) this.render(this.last)
+  }
+  private restore = () => {
+    if (this.disposed || !this.gl) return
+    try {
+      const primary = new GLBackend(this.gl)
+      this.backend?.dispose()
+      if (this.active !== this.canvas) this.active.remove()
+      this.active = this.canvas
+      this.backend = primary
+      this.canvas.dataset.renderer = 'webgl2'
+      this.setQuality(this.quality)
+    } catch (error) {
+      console.warn('WebGL2 unavailable', error)
+      this.fallback()
+    }
+    if (this.last) this.render(this.last)
+  }
+  private fallback() {
+    if (this.backend instanceof CanvasBackend) return
+    this.backend?.dispose()
+    if (this.gl) {
+      // A WebGL canvas cannot also have a Canvas2D context. Match its CSS in a temporary sibling.
+      const replacement = this.canvas.cloneNode(false) as HTMLCanvasElement
+      replacement.removeAttribute('id')
+      replacement.style.pointerEvents = 'none'
+      replacement.style.position = 'absolute'
+      replacement.style.inset = '0'
+      this.canvas.after(replacement)
+      this.active = replacement
+    }
+    this.canvas.dataset.renderer = 'canvas2d'
+    this.active.dataset.renderer = 'canvas2d'
+    this.backend = new CanvasBackend(this.active)
+    this.setQuality(this.quality)
+  }
   async init(canvas: HTMLCanvasElement) {
-    this.canvas = canvas
-    this.backend = new CanvasBackend(canvas)
-    this.adaptive.set(this.quality, true)
+    this.canvas = this.active = canvas
+    this.gl =
+      canvas.getContext('webgl2', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: true,
+      }) ?? undefined
+    if (this.gl) {
+      canvas.addEventListener('webglcontextlost', this.lost)
+      canvas.addEventListener('webglcontextrestored', this.restore)
+      this.restore()
+    } else this.fallback()
     this.layers = {
       coaches: [createCoach(false), createCoach(true)],
       sky: new Lights(60000),
@@ -98,7 +152,7 @@ class NightStage implements Stage {
   }
   setQuality(level: Quality) {
     this.quality = level
-    this.adaptive.set(level, true)
+    this.adaptive.set(level, this.backend instanceof CanvasBackend)
     this.dirty = true
   }
   pointer(x: number, y: number) {
@@ -153,7 +207,7 @@ class NightStage implements Stage {
       dt >= 0 &&
       dt < 1000 / this.adaptive.tier.fps - 1 &&
       Math.abs(f.t - prev.t) < 1000 / this.adaptive.tier.fps &&
-      Math.ceil(f.t / 1000) === Math.ceil(prev.t / 1000) &&
+      Math.floor(f.t / 1000) === Math.floor(prev.t / 1000) &&
       f.digits === prev.digits &&
       prev.map === f.map &&
       prev.reduced === f.reduced &&
@@ -170,8 +224,8 @@ class NightStage implements Stage {
     l.post = this.adaptive.post
     const w = Math.round(this.width * l.density),
       h = Math.round(this.height * l.density)
-    if (this.canvas.width !== w) this.canvas.width = w
-    if (this.canvas.height !== h) this.canvas.height = h
+    if (this.active.width !== w) this.active.width = w
+    if (this.active.height !== h) this.active.height = h
     const seek = !prev || dt < 0 || dt > 500 || f.reduced
     const ease = seek ? 1 : 1 - Math.exp(-dt / 205)
     this.x = mix(this.x, f.reduced ? 0 : this.targetX, ease)
@@ -190,20 +244,31 @@ class NightStage implements Stage {
     const count = l.tier.particles
     l.front.reset(count)
     l.sky.reset(count)
-    this.type.draw(l.front, s, l.tier)
+    l.dust = this.type.draw(l.front, s, l.tier)
     weather(l.front, s, l.tier)
     l.sky.reset(count - l.front.count)
     stars(l.sky, s)
     this.rains = this.rains.filter((at) => f.now - at < 6500)
     meteors(l.sky, s, this.rains)
     l.glow = this.pyro.draw(l.sky, s, l.tier)
-    this.backend.draw(s, l)
+    try {
+      this.backend.draw(s, l)
+    } catch (error) {
+      if (this.backend instanceof CanvasBackend) throw error
+      console.warn('Canvas2D fallback', error)
+      this.fallback()
+      this.render(f)
+    }
   }
 
   dispose() {
     this.disposed = true
     ++this.generation
     this.backend?.dispose()
+    this.canvas?.removeEventListener('webglcontextlost', this.lost)
+    this.canvas?.removeEventListener('webglcontextrestored', this.restore)
+    if (this.active !== this.canvas) this.active?.remove()
+    this.gl = undefined
     this.art = undefined
     this.pyro.clear()
     this.rains = []

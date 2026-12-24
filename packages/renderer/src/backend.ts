@@ -13,6 +13,7 @@ export interface Layers {
   chart?: HTMLImageElement
   turn?: HTMLImageElement
   skybox?: HTMLCanvasElement
+  dust?: { image: HTMLCanvasElement; x: number; y: number; w: number; h: number; alpha: number }
 }
 export interface Backend {
   draw(s: Shot, layers: Layers): void
