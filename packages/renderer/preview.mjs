@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 const out = path.resolve(process.env.RENDER_DIR || '.local/renderer')
 const art = path.resolve(process.env.ART_DIR || 'apps/web/public/art')
 const canvas = process.argv.includes('--canvas')
+const bench = process.argv.includes('--bench')
 const quality = process.env.QUALITY ?? 'standard'
 await fs.mkdir(out, { recursive: true })
 const result = await build({
@@ -14,7 +15,8 @@ const result = await build({
   build: { lib: { entry: 'packages/renderer/src/index.ts', formats: ['es'] }, write: false },
 })
 const browser = await chromium.launch({
-  args: canvas ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'],
+  channel: bench ? 'chromium' : undefined,
+  args: canvas ? ['--disable-webgl'] : bench ? [] : ['--enable-unsafe-swiftshader'],
 })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
@@ -49,7 +51,7 @@ try {
     const stats = await page.evaluate(
       async ({ scene, t, width, height, map, opts }) => {
         const stage = window.stage
-        await stage.loadScene(scene, width < height)
+        await stage.loadScene(scene, width < height, opts.assets)
         stage.resize(width, height, 1)
         const frame = {
           now: Date.parse('2026-12-31T16:00:00Z') + t,
@@ -98,6 +100,13 @@ try {
   await take('map', 'winter', ref, 1440, 810, true)
   await take('portrait-year', 'winter', 12000, 390, 844)
   await take('coast-year', 'coast', 10000)
+  if (process.argv.includes('--stress')) {
+    await take('repeat', 'winter', 12000, 1440, 810, false, { assets: { winter: '/uploads/invalid.webp' } })
+    const original = await fs.readFile(path.join(out, 'show12000.png'))
+    const repeat = await fs.readFile(path.join(out, 'repeat.png'))
+    assert(original.equals(repeat), 'late join or invalid overlay changed seeded frame')
+    console.log('Identical T+12s pixels with malformed replacement')
+  }
   if (process.argv.includes('--extras')) {
     await take('seaside', 'coast', ref, 1440, 810, false, { character: true, weather: 'rain' })
     await take('no-character', 'winter', ref, 1440, 810, false, { character: false })
@@ -171,6 +180,89 @@ try {
       )
       console.log('Context loss and restore OK')
     }
+  }
+
+  if (bench && !canvas) {
+    const cases = [
+      ['winter', ref],
+      ['coast', ref],
+      ['winter', 8000],
+      ['coast', 8000],
+    ]
+    const measured = []
+    for (const [scene, offset] of cases) {
+      const row = await page.evaluate(
+        async ({ scene, offset, quality }) => {
+          const stage = window.stage
+          await stage.loadScene(scene, false)
+          const canvas = document.querySelector('canvas')
+          const gl = canvas.getContext('webgl2')
+          const debug = gl.getExtension('WEBGL_debug_renderer_info')
+          const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+          stage.resize(1440, 810, 1.5)
+          stage.setQuality(quality)
+          const clear = gl.clear.bind(gl)
+          let frames = 0
+          gl.clear = (mask) => {
+            frames++
+            clear(mask)
+          }
+          const timings = [],
+            cpu = []
+          const tick = () => new Promise((resolve) => requestAnimationFrame(resolve))
+          const start = await tick()
+          let elapsed = 0
+          while (elapsed < 9000) {
+            const time = await tick()
+            elapsed = time - start
+            const t = offset + elapsed
+            const n = frames
+            const before = performance.now()
+            stage.render({
+              t,
+              now: t + 1798732800000,
+              seed: 2027,
+              year: 2027,
+              reduced: false,
+              weather: scene === 'winter' ? 'snow' : 'clear',
+              map: false,
+              character: scene === 'winter',
+            })
+            if (frames > n && elapsed >= 1000) {
+              timings.push(time)
+              cpu.push(performance.now() - before)
+            }
+          }
+          gl.clear = clear
+          const p95 = (arr) =>
+            Number(arr.sort((a, b) => a - b)[Math.floor(0.95 * (arr.length - 1))].toFixed(2))
+          const span = timings.at(-1) - timings[0]
+          return {
+            scene,
+            offset,
+            quality,
+            gpu,
+            width: canvas.width,
+            height: canvas.height,
+            frames: timings.length,
+            elapsedMs: Math.round(span),
+            fps: Number(((1000 * (timings.length - 1)) / span).toFixed(2)),
+            frameP95Ms: p95(timings.slice(1).map((time, i) => time - timings[i])),
+            submitP95Ms: p95(cpu),
+            error: gl.getError(),
+          }
+        },
+        { scene, offset, quality },
+      )
+      console.log(row)
+      assert.equal(row.error, 0)
+      measured.push(row)
+      await page.screenshot({ path: path.join(out, 'bench-' + scene + '-' + offset + '.png') })
+    }
+    await fs.writeFile(
+      path.join(out, 'bench.json'),
+      JSON.stringify({ chromium: browser.version(), measured }, null, 2) + '\n',
+    )
   }
   await page.evaluate(() => window.stage.dispose())
   assert.deepEqual(errors, [])

@@ -13,3 +13,7 @@
 `node packages/renderer/preview.mjs --extras` 增加海岸人物、雨夜、静态年份、关闭角色、心形与像素礼花截图。像素礼花仅供本机彩蛋调用，传入 `{shape:'star',color:'pixel'}` 及正常的坐标、能量和种子，即按格点爆开。
 
 先在项目根运行 `pnpm build`，再运行 `node packages/renderer/live.mjs` 和 `node packages/renderer/live.mjs --canvas`。该脚本使用临时数据库、本机随机端口及四个独立浏览器会话，实际拖动、长按、短按并检查 WebSocket、同一时区亮点变化、静谧模式与异时区隔离。默认测试时区为上海和东京，在两地跨年演出的受保护时段应当避开发射测试。
+
+`node packages/renderer/preview.mjs --bench` 使用 Playwright 的 chromium 通道读取实际 GL 设备名，记录 1440×810 CSS 像素下两景日常与跨年烟花的渲染器帧提交情况。各段预热约 1 秒、计时约 8 秒，数据写入截图目录的 bench.json。fps 和 frameP95Ms 来自确实提交了绘制的 requestAnimationFrame 时间戳，submitP95Ms 只计算 JS 提交耗时，不包含 GPU 完成和屏幕显示延迟。该测量不包含首页 DOM 与联网开销。
+
+压力检查还会提供损坏的替换图，跳回 T+12 秒，逐字节比较同一运行中两次固定种子截图。比对不使用概念图。互动脚本还会实际键入 Konami 顺序，检查本机亮点区域和远端事件数，勘验像素礼花只在本地播放。
