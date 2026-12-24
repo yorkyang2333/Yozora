@@ -85,7 +85,7 @@ func adminSession(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	result := object{"initialized": initialized, "online": q.s.online()}
+	result := object{"initialized": initialized, "online": q.s.hub.Online()}
 	a, err := q.auth(true)
 	if err == nil {
 		result["username"] = a.Username
