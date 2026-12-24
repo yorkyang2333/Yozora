@@ -10,6 +10,7 @@ services:
     environment:
       TZ: Asia/Shanghai
       YOZORA_BASE_URL: "${YOZORA_BASE_URL:-}"
+      YOZORA_EPHEMERAL_VISITORS: "${YOZORA_EPHEMERAL_VISITORS:-0}"
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]

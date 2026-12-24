@@ -1,10 +1,11 @@
+import { offlineManifest } from './scripts/offline'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 export default defineConfig({
   root: 'apps/web',
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), offlineManifest()],
   resolve: {
     alias: [
       { find: /^@yozora\/(.*)$/, replacement: path.resolve('packages/$1/src/index.ts') },
