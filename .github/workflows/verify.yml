@@ -19,7 +19,7 @@ jobs:
           cache: pnpm
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.25.x'
+          go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - run: pnpm install --frozen-lockfile
       - run: pnpm generate && node scripts/art.mjs --check && git diff --exit-code

@@ -1,6 +1,6 @@
 {
   "id": "winter-mobile",
-  "revision": "d9df67669d43",
+  "revision": "bec36699ef61",
   "minClient": "0.1.0",
   "orientation": "portrait",
   "focalPoint": [
@@ -19,6 +19,15 @@
       "src": "art/winter-mobile.webp",
       "bytes": 324978,
       "sha256": "a3b67cf545b4b3a059b2e9d2249687a73b04c5d220e24f8a05ebc10b29d58137",
+      "depth": 0.1,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "winter-day-mobile",
+      "src": "art/winter-day-mobile.webp",
+      "bytes": 414214,
+      "sha256": "f236a8a822d48be87c56017bab144fcf93743fa328dc60a4a93d0ec788768bf9",
       "depth": 0.1,
       "blend": "normal",
       "mask": null

@@ -1,0 +1,268 @@
+[
+  {
+    "browser": "161.0.8219.4",
+    "plain": false,
+    "initial": {
+      "frames": {
+        "count": 134,
+        "hz": 54.29,
+        "medianMs": 16.7,
+        "p95Ms": 16.8,
+        "over50ms": 3
+      },
+      "submissions": {
+        "count": 126,
+        "hz": 57.69,
+        "medianMs": 16.7,
+        "p95Ms": 16.8,
+        "over50ms": 2
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "renderer": "webgl2",
+      "detail": "standard",
+      "post": "on",
+      "glass": 3
+    },
+    "steps": [
+      {
+        "scene": "winter",
+        "stage": "fireworks",
+        "frames": {
+          "count": 249,
+          "hz": 59.76,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 249,
+          "hz": 59.76,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 3
+      },
+      {
+        "scene": "winter",
+        "stage": "settings",
+        "openToFirstCallbackMs": [
+          49.3,
+          10.6,
+          12.2,
+          11.5,
+          20.7
+        ],
+        "frames": {
+          "count": 224,
+          "hz": 59.73,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 224,
+          "hz": 59.73,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 3
+      },
+      {
+        "scene": "coast",
+        "stage": "fireworks",
+        "frames": {
+          "count": 248,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 248,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 3
+      },
+      {
+        "scene": "coast",
+        "stage": "settings",
+        "openToFirstCallbackMs": [
+          22,
+          10.6,
+          23.3,
+          9.9,
+          13.9
+        ],
+        "frames": {
+          "count": 224,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 224,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 3
+      }
+    ]
+  },
+  {
+    "browser": "161.0.8219.4",
+    "plain": true,
+    "initial": {
+      "frames": {
+        "count": 130,
+        "hz": 58.64,
+        "medianMs": 16.7,
+        "p95Ms": 16.7,
+        "over50ms": 0
+      },
+      "submissions": {
+        "count": 124,
+        "hz": 59.52,
+        "medianMs": 16.7,
+        "p95Ms": 16.7,
+        "over50ms": 0
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+      "renderer": "webgl2",
+      "detail": "standard",
+      "post": "on",
+      "glass": 0
+    },
+    "steps": [
+      {
+        "scene": "winter",
+        "stage": "fireworks",
+        "frames": {
+          "count": 247,
+          "hz": 59.52,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 247,
+          "hz": 59.52,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 0
+      },
+      {
+        "scene": "winter",
+        "stage": "settings",
+        "openToFirstCallbackMs": [
+          24.2,
+          14.8,
+          14.4,
+          12,
+          12.7
+        ],
+        "frames": {
+          "count": 225,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 225,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 0
+      },
+      {
+        "scene": "coast",
+        "stage": "fireworks",
+        "frames": {
+          "count": 248,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 248,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.7,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 0
+      },
+      {
+        "scene": "coast",
+        "stage": "settings",
+        "openToFirstCallbackMs": [
+          25.1,
+          15,
+          8.9,
+          13.6,
+          14.2
+        ],
+        "frames": {
+          "count": 226,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "over50ms": 0
+        },
+        "submissions": {
+          "count": 226,
+          "hz": 60,
+          "medianMs": 16.7,
+          "p95Ms": 16.8,
+          "over50ms": 0
+        },
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+        "renderer": "webgl2",
+        "detail": "standard",
+        "post": "on",
+        "glass": 0
+      }
+    ]
+  }
+]

@@ -4,6 +4,7 @@
 
 [六张已确认的 PNG 概念稿](reference/)　文中工程阈值、默认数值和日期安排为建议初值，需实测确认。
 
+- [React 19 版的界面、昼夜、角色与验收](REACT.md)
 - [给 Codex 的第一条指令](HANDOFF.md)
 - [DESIGN.md · 定稿索引与视觉验收](DESIGN.md)
 - [PRD.md · 功能边界](PRD.md)

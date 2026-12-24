@@ -1,36 +1,13 @@
-import { test as base, expect, type Page } from '@playwright/test'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { mkdtemp, rm, mkdir } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { expect, type Page } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
+import { test } from './fixture'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { baseline, midnight } from '../packages/fixtures/src'
 const evidence = process.env.YOZORA_SHOTS || 'test-results/screens'
-const test = base.extend<{ server: { url: string; secret: string } }>({
-  server: async ({ browserName }, use) => {
-    const root = await mkdtemp(join(tmpdir(), 'yozora-' + browserName + '-e2e-'))
-    const dir = join(root, 'data')
-    const child = spawn('./yozora', ['--listen', '127.0.0.1:0', '--data-dir', dir], {
-      env: { ...process.env, YOZORA_BASE_URL: '', YOZORA_EPHEMERAL_VISITORS: '' },
-    })
-    try {
-      const [raw] = await once(child.stdout, 'data')
-      const match = String(raw).match(/localhost:(\d+)\/admin#setup=(\S+)/)
-      if (!match) throw Error('No Owner URL')
-      await mkdir(evidence, { recursive: true })
-      await use({ url: 'http://127.0.0.1:' + match[1], secret: match[2] })
-    } finally {
-      if (child.exitCode === null) {
-        child.kill('SIGTERM')
-        await once(child, 'close')
-      }
-      await rm(root, { recursive: true, force: true })
-    }
-  },
-})
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const capture = async (page: Page, name: string) => {
+  await mkdir(evidence, { recursive: true })
   await page.waitForTimeout(450)
   await page.screenshot({ path: join(evidence, name + '.png') })
 }
@@ -182,7 +159,7 @@ test('A08 · setup, private director seeking and live return', async ({ page, se
   page.on('request', (r) => {
     if (r.url().endsWith('/admin/cues')) calls.push(r.url())
   })
-  await page.goto(server.url + '/admin#setup=' + server.secret)
+  await page.goto(server.setup)
   await page.locator('input[name=username]').fill('Admin')
   await page.locator('input[name=password]').fill(randomUUID())
   expect(new URL(page.url()).hash).toBe('')
@@ -190,11 +167,21 @@ test('A08 · setup, private director seeking and live return', async ({ page, se
   const scene = page.frameLocator('.ya-frame iframe').locator('main')
   await expect(scene).toHaveAttribute('data-ready', 'true')
   await capture(page, '06-director')
-  const slider = page.locator('.ya-timeline input[type=range]')
-  await slider.evaluate((el: HTMLInputElement) => {
-    el.value = '120000'
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-  })
+  const slider = page.getByRole('slider', { name: '演出时间轴' })
+  const track = page.locator('.ya-glass-range .cursor-grab')
+  const box = (await track.boundingBox())!
+  const y = box.y + box.height * 0.5
+  await page.mouse.move(box.x + 12, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.65, y, { steps: 6 })
+  await expect(page.locator('.ya-console')).toHaveAttribute('data-mode', 'paused')
+  const held = await slider.inputValue()
+  expect(Number(held)).toBeGreaterThan(105000)
+  expect(Number(held)).toBeLessThan(130000)
+  await page.mouse.up()
+  await expect(slider).toHaveValue(held)
+  await page.locator('.ya-marks button').filter({ hasText: '00:02:00' }).click()
+  await expect(slider).toHaveValue('120000')
   await expect(scene).toHaveAttribute('data-phase', 'burst')
   await page.locator('.ya-leave').click()
   await expect(scene).not.toHaveAttribute('data-phase', 'burst')
@@ -253,7 +240,7 @@ test('A11 · stage two images, publish together and restore original version thr
   page,
   server,
 }) => {
-  await page.goto(server.url + '/admin#setup=' + server.secret)
+  await page.goto(server.setup)
   await page.locator('input[name=username]').fill('Admin')
   await page.locator('input[name=password]').fill(randomUUID())
   await page.locator('form button[type=submit]').click()

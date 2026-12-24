@@ -1,5 +1,5 @@
 import { createClient } from '../../../../packages/contracts/src/generated'
-import { reactive, ref, shallowRef } from 'vue'
+import { proxy } from 'valtio/vanilla'
 import type { Settings, Post, Firework } from '@yozora/contracts'
 import { defaults } from '@yozora/fixtures'
 import { isStatic, embedded, read, save } from '../locales'
@@ -27,14 +27,21 @@ export function uid() {
   )
 }
 export function createConnection(receive: (event: Envelope) => void) {
-  const settings = shallowRef<Bootstrap>(isStatic ? defaults : read('site', defaults))
-  const online = ref<number | null>(null)
-  const pages = reactive<Record<Kind, Page>>({
-    wish: { items: [], total: 0, nextCursor: '' },
-    blessing: { items: [], total: 0, nextCursor: '' },
+  const state = proxy({
+    settings: (isStatic ? defaults : read('site', defaults)) as Bootstrap,
+    online: null as number | null,
+    alias: '',
+    connected: false,
+    submissions: {
+      wish: { draft: read('draft.wish', ''), sending: false },
+      blessing: { draft: read('draft.blessing', ''), sending: false },
+    },
+    pages: {
+      wish: { items: [], total: 0, nextCursor: '' },
+      blessing: { items: [], total: 0, nextCursor: '' },
+    } as Record<Kind, Page>,
   })
-  const alias = ref(''),
-    connected = ref(false)
+  const { pages } = state
   let csrf = '',
     retry = 0,
     socket: WebSocket | undefined,
@@ -50,8 +57,8 @@ export function createConnection(receive: (event: Envelope) => void) {
     AbortSignal.any ? AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) : controller.signal
   function configure(site: Bootstrap) {
     if (!site.event || !site.defaults || !site.features) return
-    settings.value = { ...site, baseUrl: site.baseUrl ?? settings.value.baseUrl }
-    save('site', settings.value)
+    state.settings = { ...site, baseUrl: site.baseUrl ?? state.settings.baseUrl }
+    save('site', state.settings)
   }
   async function bootstrap() {
     if (isStatic) return
@@ -94,17 +101,47 @@ export function createConnection(receive: (event: Envelope) => void) {
       page.total--
     }
   }
-  async function publish(
-    input: { body: string; kind: Kind; alias?: string; anonymous: boolean; trajectory: string },
-    id: string,
-  ) {
-    const post = await api.createPost({ body: input, csrf, idempotencyKey: id, signal: timeout() })
-    if (post.state === 'approved') add(post)
-    return post
+  // Keep the idempotency key alive across dialog lifetimes if the server's response was lost.
+  const attempts = { wish: { payload: '', id: '' }, blessing: { payload: '', id: '' } }
+  async function publish(input: {
+    body: string
+    kind: Kind
+    alias?: string
+    anonymous: boolean
+    trajectory: string
+  }) {
+    const { kind } = input
+    const form = state.submissions[kind]
+    if (form.sending) return
+    const body = input.anonymous ? { ...input, alias: undefined } : input
+    const payload = JSON.stringify(body)
+    if (attempts[kind].payload !== payload) attempts[kind] = { payload, id: uid() }
+    form.sending = true
+    try {
+      const post = await api.createPost({ body, csrf, idempotencyKey: attempts[kind].id, signal: timeout() })
+      attempts[kind].payload = ''
+      if (post.state === 'approved') add(post)
+      if (form.draft.trim() === input.body) {
+        form.draft = ''
+        const key = 'draft.' + kind
+        if (read(key, '').trim() === input.body) save(key, '')
+      }
+      return post
+    } catch (err) {
+      const code = (err as { status?: number }).status
+      if (code && code < 500 && code !== 408) attempts[kind].payload = ''
+      throw err
+    } finally {
+      form.sending = false
+    }
   }
   async function action(post: Post, task: 'like' | 'remove' | 'report') {
     const input = { csrf, id: post.id, signal: timeout() }
-    if (task === 'like') Object.assign(post, await (post.liked ? api.unlikePost(input) : api.likePost(input)))
+    if (task === 'like') {
+      const result = await (post.liked ? api.unlikePost(input) : api.likePost(input))
+      const row = pages[post.kind].items.find((r) => r.id === post.id)
+      if (row) Object.assign(row, result)
+    }
     if (task === 'remove') {
       await api.deletePost(input)
       remove(post.id, post.kind)
@@ -120,13 +157,14 @@ export function createConnection(receive: (event: Envelope) => void) {
     if (e.type === 'snapshot') {
       const data = e.payload as { online: number; effectiveSettings: Bootstrap; activeCues: Envelope[] }
       retry = 0
-      online.value = data.online
-      connected.value = true
+      state.online = data.online
+      state.connected = true
       configure(data.effectiveSettings)
-      for (const c of data.activeCues) receive(c)
+      receive(e)
+      for (const c of data.activeCues ?? []) receive(c)
       for (const kind of ['wish', 'blessing'] as const)
         if (pages[kind].items.length) void posts(kind).catch(() => {})
-    } else if (e.type === 'presence') online.value = (e.payload as { online: number }).online
+    } else if (e.type === 'presence') state.online = (e.payload as { online: number }).online
     else if (e.type === 'settings.changed') configure(e.payload as Bootstrap)
     else if (e.type === 'post.add') add(e.payload as Post)
     else if (e.type === 'post.remove') {
@@ -139,18 +177,18 @@ export function createConnection(receive: (event: Envelope) => void) {
         if (item) item.count = count
       }
     }
-    receive(e)
+    if (e.type !== 'snapshot') receive(e)
   }
   function disconnect() {
     version++
     clearTimeout(timer)
     if (socket) {
-      socket.onclose = socket.onmessage = null
+      socket.onopen = socket.onclose = socket.onmessage = null
       socket.close()
       socket = undefined
     }
-    online.value = null
-    connected.value = false
+    state.online = null
+    state.connected = false
   }
   function reconnect() {
     disconnect()
@@ -167,7 +205,7 @@ export function createConnection(receive: (event: Envelope) => void) {
     try {
       const session = await api.session({ signal: timeout() })
       if (v !== version) return
-      alias.value = session.alias
+      state.alias = session.alias
       csrf = session.csrf
       const ws = new WebSocket(
         (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/v1/ws',
@@ -214,12 +252,8 @@ export function createConnection(receive: (event: Envelope) => void) {
     window.addEventListener('offline', disconnect, { signal: controller.signal })
   }
   return {
-    settings,
+    state,
     configure,
-    online,
-    alias,
-    connected,
-    pages,
     posts,
     publish,
     action,

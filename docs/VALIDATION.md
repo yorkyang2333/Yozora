@@ -1,5 +1,7 @@
 # Yozora 本地验收记录
 
+2026 年 12 月 25 日的 React 19 全站重构见[本轮实现与验收](REACT.md)。下方记录与截图保留为重构前的对照。
+
 2026 年 12 月 24 日，工程构建 `49892b8`，离线包版本 `65620aa60ab8`。主集成负责浏览器、静态发行与容器验收，service 负责服务和负载，visual 负责渲染器，timeline 负责时间、音频和后台。分项基准的运行版本及条件另记在各模块中。主机为 Apple M1 MacBook Air、macOS arm64。浏览器使用 Playwright Chromium 161 和 WebKit 27.2，服务为本机 Go 进程或 Docker Desktop，网络为回环或浏览器强制离线。未接入生产域名、外部授时设备或远端 CI。
 
 [山城桌面](validation/01-winter.png) · [海边小镇](validation/02-coast.png) · [山城竖屏](validation/03-phone.png) · [零点后十秒](validation/04-midnight.png) · [许愿星图](validation/05-wishes.png) · [导演台](validation/06-director.png)

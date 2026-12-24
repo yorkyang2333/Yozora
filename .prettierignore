@@ -3,3 +3,5 @@ docs
 packages/contracts/src/generated.ts
 server/internal/httpapi/dist
 pnpm-lock.yaml
+
+apps/web/src/components/liquid-glass/

@@ -1,4 +1,4 @@
-import { ref, watchEffect } from 'vue'
+import { proxy } from 'valtio/vanilla'
 import type { Locale } from '@yozora/contracts'
 export const languages: Locale[] = ['zh-CN', 'zh-TW', 'en', 'ja']
 export const labels = ['简体中文', '繁體中文', 'English', '日本語']
@@ -23,14 +23,57 @@ export function matchLanguage(tag: string): Locale {
   if (/^zh/i.test(tag)) return /tw|hk|hant|mo/i.test(tag) ? 'zh-TW' : 'zh-CN'
   return tag.startsWith('ja') ? 'ja' : tag.startsWith('en') ? 'en' : 'zh-CN'
 }
-export const lang = ref<Locale>(read('locale', matchLanguage(navigator.language)))
-watchEffect(() => {
-  document.documentElement.lang = lang.value
-  save('locale', lang.value)
-})
+export const locale = proxy({ current: read<Locale>('locale', matchLanguage(navigator.language)) })
+export function setLanguage(language: Locale) {
+  if (!languages.includes(language)) return
+  locale.current = language
+  document.documentElement.lang = language
+  save('locale', language)
+}
 const messages = {
+  companion: ['陪伴角色', '陪伴角色', 'Companion', 'パートナー'],
+  view: ['朝向', '朝向', 'View', '向き'],
+  front: ['正面', '正面', 'Front', '正面'],
+  side: ['侧身', '側身', 'Side', '横向き'],
+  rear: ['背影', '背影', 'Back', '後ろ姿'],
+  authorCredits: ['素材与署名', '素材與署名', 'Artwork credits', '素材とクレジット'],
+  artMissing: [
+    '立绘暂时无法加载，恢复连接后会自动重试。',
+    '立繪暫時無法載入，恢復連線後會自動重試。',
+    'Portrait unavailable. We’ll retry when you’re back online.',
+    '立ち絵を読み込めません。再接続後に自動で再試行します。',
+  ],
+  sceneSnow: ['山城雪景', '山城雪景', 'Snowy valley', '雪の山里'],
+  viewMode: ['显示方式', '顯示方式', 'View mode', '表示形式'],
+  audioHeading: ['混音', '混音', 'Mixer', 'ミキサー'],
+  general: ['偏好设置', '偏好設定', 'Preferences', '環境設定'],
+  sending: ['发送中…', '傳送中…', 'Sending…', '送信中…'],
+  charging: ['蓄力中', '蓄力中', 'Charging', 'チャージ中'],
+  choose: ['选择角色', '選擇角色', 'Select companion', 'キャラクターを選択'],
+  plus: ['放大', '放大', 'Zoom in', '拡大'],
+  minus: ['缩小', '縮小', 'Zoom out', '縮小'],
+  air: [
+    '天色晴好，一起去看看远山吧。',
+    '天色晴好，一起去看看遠山吧。',
+    'A clear sky. Shall we look beyond the hills?',
+    '晴れたね。遠くの山を見に行こう。',
+  ],
+  retryImage: ['重新加载', '重新載入', 'Retry', '再読み込み'],
+  greetingTitle: ['Happy New Year', 'Happy New Year', 'Happy New Year', 'Happy New Year'],
+  messageLabel: ['祝福内容', '祝福內容', 'Greeting text', 'メッセージ本文'],
+  portraitNames: [
+    '智谱,千问,混元,豆包',
+    '智譜,千問,混元,豆包',
+    'GLM,Qwen,Hunyuan,Doubao',
+    'GLM,Qwen,Hunyuan,Doubao',
+  ],
   until: ['距离 {0} 年还有', '距離 {0} 年還有', 'Until {0}', '{0} 年まであと'],
   day: ['天', '天', 'days', '日'],
+  // The four uppercase markers are part of the dial in every locale.
+  days: ['days', 'days', 'days', 'days'],
+  hours: ['hours', 'hours', 'hours', 'hours'],
+  minutes: ['minutes', 'minutes', 'minutes', 'minutes'],
+  seconds: ['seconds', 'seconds', 'seconds', 'seconds'],
   thanks: ['这一年，辛苦了。', '這一年，辛苦了。', 'You’ve come a long way.', '今年も、おつかれさま。'],
   snowline: [
     '愿每一份期待，都如期而至。',
@@ -215,4 +258,4 @@ const messages = {
 }
 export type Key = keyof typeof messages
 export const t = (key: Key, v: string | number = '') =>
-  messages[key][languages.indexOf(lang.value)].replace('{0}', String(v))
+  messages[key][languages.indexOf(locale.current)].replace('{0}', String(v))

@@ -84,6 +84,8 @@ export function coaches(s: Shot) {
   const travel = mod((s.seconds - 45688) / period + (coast ? 0.578 : 0.702), 1)
   const lead = travel * 1.235
   const spacing = coast ? 0.093 : 0.071
+  const visible = (1 - s.map) * (coast ? smooth(1.07, 0.96, lead) : 1)
+  if (!visible) return poses
   for (let i = 0; i < (coast ? 3 : 4); i++) {
     const t = lead - i * spacing
     if (t <= 0 || t >= 1) continue
@@ -106,25 +108,26 @@ export function coaches(s: Shot) {
       flip,
       head: i === 0,
       angle,
-      alpha: smooth(0.025, 0.14, t) * smooth(1, 0.91, t) * (1 - s.map),
+      alpha: smooth(0.025, 0.14, t) * smooth(1, 0.91, t) * visible * smooth(0.19, 0.59, Math.abs(dx) / w),
     })
   }
   return poses.reverse()
 }
 
-// Night commuter carriage with a lit cabin, roof hardware, bogies and windows.
-export function createCoach(head: boolean) {
+// One pair of carriage textures catches daylight. The other pair has a lit
+// cabin, glowing windows and headlights for the evening commute.
+export function createCoach(head: boolean, day = false) {
   const canvas = document.createElement('canvas')
   canvas.width = 480
   canvas.height = 144
   const c = canvas.getContext('2d')!
   const g = c.createLinearGradient(0, 10, 0, 137)
-  g.addColorStop(0, '#657da6')
-  g.addColorStop(0.16, '#172238')
-  g.addColorStop(0.2, '#b7a285')
-  g.addColorStop(0.75, '#987359')
-  g.addColorStop(0.77, '#193436')
-  g.addColorStop(0.93, '#18292f')
+  g.addColorStop(0, day ? '#f2fbff' : '#657da6')
+  g.addColorStop(0.16, day ? '#68778e' : '#172238')
+  g.addColorStop(0.2, day ? '#fff5e6' : '#b7a285')
+  g.addColorStop(0.75, day ? '#d2d8d7' : '#987359')
+  g.addColorStop(0.77, day ? '#30959f' : '#193436')
+  g.addColorStop(0.93, day ? '#114352' : '#18292f')
   g.addColorStop(1, '#080f1e')
   c.fillStyle = '#10172a'
   c.fillRect(32, 118, 82, 26)
@@ -141,9 +144,9 @@ export function createCoach(head: boolean) {
   c.fill()
   c.stroke()
   const lit = c.createLinearGradient(0, 45, 0, 88)
-  lit.addColorStop(0, '#fffccf')
-  lit.addColorStop(0.25, '#ffe7af')
-  lit.addColorStop(1, '#ffae50')
+  lit.addColorStop(0, day ? '#567b9c' : '#fffccf')
+  lit.addColorStop(0.25, day ? '#84afc7' : '#ffe7af')
+  lit.addColorStop(1, day ? '#142e4b' : '#ffae50')
   for (let i = 0; i < (head ? 9 : 12); i++) {
     const x = 13 + i * 38
     if (i % 4 === 0) {
@@ -153,7 +156,7 @@ export function createCoach(head: boolean) {
     }
     c.fillStyle = lit
     c.strokeStyle = '#41301e'
-    c.shadowBlur = 10
+    c.shadowBlur = day ? 0 : 10
     c.shadowColor = '#ffbb64'
     c.fillRect(x, 47, 29, 40)
     c.shadowBlur = 0
@@ -170,9 +173,9 @@ export function createCoach(head: boolean) {
   c.fillRect(4, 95, 469, 5)
   if (head) {
     const cab = c.createLinearGradient(373, 0, 477, 0)
-    cab.addColorStop(0, '#5c513f')
-    cab.addColorStop(0.34, '#948369')
-    cab.addColorStop(0.95, '#706153')
+    cab.addColorStop(0, day ? '#93a2a1' : '#5c513f')
+    cab.addColorStop(0.34, day ? '#e1ebe6' : '#948369')
+    cab.addColorStop(0.95, day ? '#bac2c2' : '#706153')
     c.fillStyle = cab
     c.beginPath()
     if (c.roundRect) c.roundRect(365, 29, 111, 96, [10, 15, 7, 4])
@@ -197,8 +200,8 @@ export function createCoach(head: boolean) {
     c.fillStyle = '#332a26'
     c.fillRect(408, 95, 27, 28)
     c.shadowColor = '#ffad45'
-    c.shadowBlur = 19
-    c.fillStyle = '#fffbd8'
+    c.shadowBlur = day ? 0 : 19
+    c.fillStyle = day ? '#415365' : '#fffbd8'
     for (const x of [386, 457]) {
       c.beginPath()
       c.arc(x, 106, 8, 0, Math.PI * 2)

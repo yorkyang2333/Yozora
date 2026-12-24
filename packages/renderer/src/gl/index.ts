@@ -4,7 +4,7 @@ import type { Lights } from '../fx/lights'
 import { stride } from '../fx/lights'
 import type { Pose, Shot } from '../scenes/layout'
 import { coaches } from '../scenes/train'
-import { clamp, mod } from '../math'
+import { clamp, mod, noise, TAU } from '../math'
 import { lightFS, lightVS, spriteFS, spriteVS, worldFS, worldVS } from './shaders'
 
 type GL = WebGL2RenderingContext
@@ -76,6 +76,7 @@ export class GLBackend implements Backend {
   private images = new Map<Source, WebGLTexture>()
   private skyBuffer: WebGLFramebuffer
   private skyTexture: WebGLTexture
+  private previous?: WebGLTexture
   private sw = 0
   private sh = 0
   private maxTexture: number
@@ -103,18 +104,21 @@ export class GLBackend implements Backend {
     gl.disable(gl.STENCIL_TEST)
   }
 
-  private bind(unit: number, source: Source) {
+  private bind(unit: number, source: Source, repeat = false) {
     const gl = this.gl
     gl.activeTexture(gl.TEXTURE0 + unit)
     let tex = this.images.get(source)
     if (!tex) {
       tex = texture(gl)
+      if (repeat) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
       let img = source
-      const ratio = this.maxTexture / Math.max(source.width, source.height)
+      const width = source instanceof HTMLImageElement ? source.naturalWidth : source.width
+      const height = source instanceof HTMLImageElement ? source.naturalHeight : source.height
+      const ratio = this.maxTexture / Math.max(width, height)
       if (ratio < 1) {
         const resized = document.createElement('canvas')
-        resized.width = Math.max(1, Math.round(source.width * ratio))
-        resized.height = Math.max(1, Math.round(source.height * ratio))
+        resized.width = Math.max(1, Math.round(width * ratio))
+        resized.height = Math.max(1, Math.round(height * ratio))
         resized.getContext('2d')!.drawImage(source, 0, 0, resized.width, resized.height)
         img = resized
       }
@@ -142,6 +146,10 @@ export class GLBackend implements Backend {
 
   private overhead(s: Shot, l: Layers) {
     const gl = this.gl
+    if (!l.sky.count) {
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
+      return
+    }
     const w = Math.max(1, Math.round(gl.drawingBufferWidth * l.tier.sky))
     const h = Math.max(1, Math.round(gl.drawingBufferHeight * l.tier.sky))
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.skyBuffer)
@@ -169,21 +177,34 @@ export class GLBackend implements Backend {
     if (!art) return
     const u = this.world.uniforms
     gl.useProgram(this.world.handle)
-    this.bind(0, art.image)
+    const { sun } = s
+    const daytime = sun.lamps === 0 ? art.dayImage : undefined
+    this.bind(0, daytime ?? art.image)
     gl.uniform1i(u.baseImage, 0)
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, this.skyTexture)
-    gl.uniform1i(u.sparks, 1)
+    gl.uniform1i(u.sparks, l.sky.count ? 1 : 0)
     const map = l.chart ?? l.skybox
-    if (map) this.bind(2, map)
-    gl.uniform1i(u.mapImage, map ? 2 : 0)
+    if (map && s.map) this.bind(2, map)
+    gl.uniform1i(u.mapImage, map && s.map ? 2 : 0)
+    const blend = sun.artwork > 0 && !daytime && art.dayImage
+    if (blend) this.bind(3, blend)
+    gl.uniform1i(u.dayImage, blend ? 3 : 0)
+    this.bind(4, l.clouds, true)
+    gl.uniform1i(u.clouds, 4)
+    if (l.twilight) this.bind(5, l.twilight)
+    gl.uniform1i(u.twilight, l.twilight ? 5 : 0)
+    gl.uniform4f(u.sun, blend ? sun.artwork : 0, sun.dusk, sun.lamps, sun.day)
+    gl.uniform4f(u.air, s.cloudX, s.cloudAlpha, s.horizon, +(s.f.weather === 'rain'))
+    gl.uniform2f(u.orb, sun.sunX, sun.sunY)
     gl.uniform4f(u.plate, r.x / w, r.y / h, r.w / w, r.h / h)
     gl.uniform4f(u.phases, s.map, s.dark, s.flash, s.light)
     gl.uniform4f(u.opts, +art.portrait, +(art.scene === 'coast'), +l.post, l.chart ? 1 : l.skybox ? -1 : 0)
-    gl.uniform4f(u.view, w, h, 0, 0)
+    gl.uniform4f(u.view, w, h, l.sky.count, sun.stars)
     gl.uniform3fv(u.radianceL, glowAt(0.14, 0.56, s, l))
     gl.uniform3fv(u.radianceR, glowAt(0.86, 0.56, s, l))
-    gl.uniform1f(u.time, mod(s.seconds, 1024))
+    gl.uniform1f(u.time, mod(s.seconds, TAU * 100))
+    gl.uniform1f(u.seed, noise(s.f.seed))
     gl.uniform1f(u.sweep, Math.cos(((s.seconds - 45688) * Math.PI) / 6))
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
@@ -211,7 +232,8 @@ export class GLBackend implements Backend {
     const cars = coaches(s)
     cars.forEach((car) => {
       const head = car.head
-      paint(l.coaches[+head], car, 0, head)
+      if (s.sun.lamps > 0) paint(l.coaches[+head], car, 0, head)
+      if (s.sun.lamps < 1) paint(l.coaches[2 + +head], { ...car, alpha: car.alpha * (1 - s.sun.lamps) }, 0)
     })
     if (girl && art.girl) {
       const current = turnAt(s) && l.turn ? l.turn : catchingSnow(s) && l.catching ? l.catching : art.girl
@@ -221,12 +243,43 @@ export class GLBackend implements Backend {
     gl.disable(gl.BLEND)
   }
 
+  private transition(s: Shot, fade: number) {
+    if (!this.previous) return
+    const gl = this.gl
+    const u = this.sprite.uniforms
+    gl.useProgram(this.sprite.handle)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, this.previous)
+    gl.uniform1i(u.cel, 0)
+    gl.uniform4f(u.rect, 0, 0, s.width, s.height)
+    gl.uniform4f(u.pose, 1, 0, s.width, s.height)
+    gl.uniform4f(u.controls, 1, fade, 4, 0)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    gl.disable(gl.BLEND)
+  }
+
   draw(s: Shot, l: Layers) {
     const gl = this.gl
     if (gl.isContextLost()) return
+    // Copy the already composited back buffer, even if the previous dissolve
+    // was interrupted. Only one full-size texture survives between frames.
+    if (l.capture) {
+      gl.activeTexture(gl.TEXTURE0)
+      this.previous ??= texture(gl)
+      gl.bindTexture(gl.TEXTURE_2D, this.previous)
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, 0)
+    } else if (!l.fade && this.previous) {
+      gl.deleteTexture(this.previous)
+      this.previous = undefined
+    }
     for (const [img, tex] of this.images) {
       if (
         img !== s.art?.image &&
+        img !== s.art?.dayImage &&
+        img !== l.clouds &&
+        img !== l.twilight &&
         img !== s.art?.girl &&
         img !== l.turn &&
         img !== l.catching &&
@@ -250,6 +303,7 @@ export class GLBackend implements Backend {
       this.lights(s, l.sky)
     }
     this.lights(s, l.front)
+    if (l.fade) this.transition(s, l.fade)
   }
 
   dispose() {
@@ -257,6 +311,7 @@ export class GLBackend implements Backend {
     for (const tex of this.images.values()) gl.deleteTexture(tex)
     this.images.clear()
     gl.deleteTexture(this.skyTexture)
+    if (this.previous) gl.deleteTexture(this.previous)
     gl.deleteFramebuffer(this.skyBuffer)
     gl.deleteBuffer(this.vbo)
     gl.deleteVertexArray(this.vao)

@@ -4,6 +4,10 @@ import type { Tier } from './quality'
 
 export interface Layers {
   coaches: HTMLCanvasElement[]
+  clouds: HTMLCanvasElement
+  twilight?: HTMLCanvasElement
+  capture: boolean
+  fade: number
   sky: Lights
   front: Lights
   glow: Array<[number, number, number, number]>
@@ -24,6 +28,7 @@ export interface Backend {
 export function turnAt(s: Shot) {
   return (
     s.art?.scene === 'winter' &&
+    !s.f.staticPortrait &&
     !s.art.girl?.src.includes('/uploads/') &&
     !s.f.reduced &&
     s.f.t >= 20000 &&
@@ -35,6 +40,8 @@ export function catchingSnow(s: Shot) {
   const f = s.f
   return (
     s.art?.scene === 'winter' &&
+    !f.staticPortrait &&
+    !s.art.girl?.src.includes('/uploads/') &&
     f.character &&
     !f.reduced &&
     f.weather === 'snow' &&

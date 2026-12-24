@@ -1,0 +1,193 @@
+.sky .base {
+  object-fit: cover;
+}
+.sky .hud {
+  isolation: isolate;
+}
+.sky .hud.idle {
+  pointer-events: none;
+}
+.sky .portrait-layer {
+  position: absolute;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: auto;
+  isolation: isolate;
+  min-width: 0;
+  line-height: 0;
+  filter: drop-shadow(-1px 1px 4px #03122736);
+}
+.sky .portrait-layer:disabled {
+  opacity: 1;
+  pointer-events: none;
+}
+.sky .portrait-layer img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  object-position: top center;
+  max-height: none;
+  flex: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.sky:not(.sunlit) .portrait-layer img {
+  filter: saturate(0.95) brightness(0.84) contrast(1.03);
+}
+.sky .speech {
+  right: 24%;
+  bottom: 30%;
+}
+.sky .charge {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  translate: -50% -50%;
+  width: 36px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid;
+  box-shadow:
+    0 0 14px currentColor,
+    inset 0 0 9px;
+  animation: charge-in 1.5s both;
+}
+.sky .charge::before {
+  content: '';
+  width: 50%;
+  aspect-ratio: 1;
+  background: currentColor;
+  filter: drop-shadow(0 0 4px currentColor);
+  clip-path: polygon(50% 0, 60% 39%, 100% 50%, 60% 59%, 50% 100%, 40% 59%, 0 50%, 40% 39%);
+}
+@keyframes charge-in {
+  from {
+    scale: 0.5;
+    opacity: 0.6;
+  }
+  20% {
+    scale: 0.98;
+  }
+  to {
+    scale: 1.9;
+    opacity: 1;
+  }
+}
+.sunlit .veil {
+  background: linear-gradient(180deg, #06193961, transparent 36%, transparent 68%, #081c385c);
+}
+.sunlit .face {
+  color: #0d2951;
+  text-shadow: 0 1px 7px #f4ffffaa;
+}
+.sunlit .face .count h1 {
+  color: #fffdfa;
+  text-shadow:
+    0 1px 4px #002555,
+    0 0 12px #003f86;
+}
+@media (orientation: portrait) {
+  .sunlit .face .count .days {
+    color: #fffdfa;
+    filter: drop-shadow(0 1px 4px #003b7b);
+  }
+}
+.sky:not(.sunlit) .face :is(.phrase, .unit) {
+  text-shadow:
+    0 1px 4px #081435,
+    0 1px 12px #180c2ad4;
+}
+.sunlit .face .fields {
+  filter: drop-shadow(0 1px 2px #fff8);
+}
+.sunlit .far .days,
+.sunlit .celebration h1 {
+  color: #1d345e;
+}
+.sunlit .orbit {
+  filter: drop-shadow(0 0 3px #1a366fcc);
+}
+.sunlit .lens-group {
+  background-color: #091b3e7a;
+}
+.sky .preview {
+  z-index: 7;
+}
+@media (orientation: portrait) {
+  .sky .speech {
+    right: 33%;
+    bottom: 31%;
+    max-width: 64vw;
+  }
+}
+.sky .world[data-post='off'] ~ .hud .lens-group,
+.sky.reduced .lens-group {
+  backdrop-filter: none;
+  background: #0c1c38cf;
+}
+.sky .world[data-post='off'] ~ .hud .lens-group,
+.sky .hud .lens-group:not([data-glass-host]) {
+  border: 1px solid #ffffff35;
+}
+.sky .festive g {
+  animation-name: glow;
+  animation-duration: 4.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+.sky:not(.sunlit) .portrait-layer::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(115deg, #ffce6e9c, #375a9d8c 36%, #132d67c7 76%, #769efca3);
+  mix-blend-mode: overlay;
+  mask: var(--portrait) top center / 100% auto no-repeat;
+}
+.sky .lens-group[data-glass-host] {
+  background:
+    linear-gradient(157deg, #d5e7ff42, #597eab16 38%, #32466724 69%, #b9d8ff38), #13254855 !important;
+  box-shadow:
+    inset 0 1px 1px #f1f7ff8c,
+    inset 0 -1px 1px #bfd9ff54,
+    inset 1px 0 1px #e1edff47,
+    inset -1px 0 1px #fbffff33,
+    0 4px 13px #050e2428 !important;
+  backdrop-filter: blur(10px) saturate(135%) !important;
+}
+.sky .lens-group[data-glass-host] > canvas {
+  opacity: 0.46;
+  transition: opacity 0.25s;
+}
+.sky .lens-group:hover > canvas,
+.sky .lens-group:focus-within > canvas {
+  opacity: 0.68;
+}
+.sky.sunlit .lens-group {
+  background-color: #0a245783 !important;
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  .sky .face .phrase {
+    display: none;
+  }
+}
+.sky .face .unit {
+  text-shadow: 0 1px 4px #10204038;
+}
+.sky .face .greeting {
+  letter-spacing: 0.38em;
+}
+.sky .hud .switcher[data-glass-host] {
+  background-color: #102342a1 !important;
+}
+.sky .hud .switcher > canvas {
+  opacity: 0.3;
+}
+.sky .hud .switcher button {
+  text-shadow: 0 1px 4px #020923;
+}

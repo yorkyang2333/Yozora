@@ -1,6 +1,6 @@
 {
   "id": "coast",
-  "revision": "73da28f8b656",
+  "revision": "2f0c16e5a66b",
   "minClient": "0.1.0",
   "orientation": "landscape",
   "focalPoint": [
@@ -19,6 +19,15 @@
       "src": "art/coast.webp",
       "bytes": 299038,
       "sha256": "919fb042b9dbe3b36623a8ed2ed64569d642bde6a57f360967d04eaefaff8bce",
+      "depth": 0.1,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "coast-day",
+      "src": "art/coast-day.webp",
+      "bytes": 368372,
+      "sha256": "884eea01cce4d8ce4707a0325ebb0f097854018a4711e153efddff0eab8f5cdc",
       "depth": 0.1,
       "blend": "normal",
       "mask": null

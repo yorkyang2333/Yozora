@@ -1,7 +1,11 @@
-import { reactive, watch } from 'vue'
-import { read, save } from '../locales'
+import { proxy } from 'valtio/vanilla'
+import type { PortraitId, PortraitView } from '../portraits'
+import { read } from '../locales'
 import type { Scene, Weather, Quality, Shape } from '@yozora/contracts'
-export const preferences = reactive({
+export const preferences = proxy({
+  companion: '' as PortraitId | '',
+  facing: 'back' as PortraitView,
+  showCompanion: undefined as boolean | undefined,
   scene: '' as Scene | '',
   weather: '' as Weather | '',
   winter: undefined as boolean | undefined,
@@ -24,6 +28,16 @@ export const preferences = reactive({
   watermark: true,
   ...read('preferences', {}),
 })
-watch(preferences, (p) => save('preferences', p))
+
 export type Panel =
-  'settings' | 'scene' | 'wish' | 'blessing' | 'history' | 'memory' | 'share' | 'sound' | 'pack' | ''
+  | 'settings'
+  | 'scene'
+  | 'wish'
+  | 'blessing'
+  | 'history'
+  | 'memory'
+  | 'share'
+  | 'sound'
+  | 'pack'
+  | 'companion'
+  | ''

@@ -9,7 +9,8 @@ self.addEventListener('fetch', (event) => {
     request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html')
   if (
     !documentRequest &&
-    !/^\/(assets|art|sounds|uploads)\//.test(url.pathname) &&
+    url.pathname !== '/LIQUID-GLASS-LICENSE.txt' &&
+    !/^\/(assets|art|portraits|sounds|uploads)\//.test(url.pathname) &&
     !/^\/(offline.json|manifest.webmanifest|icon[-.])/.test(url.pathname)
   )
     return

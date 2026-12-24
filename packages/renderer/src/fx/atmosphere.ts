@@ -5,6 +5,8 @@ import type { Lights } from './lights'
 
 export function stars(out: Lights, s: Shot) {
   const { width: w, height: h, unit, seconds: time, f, map } = s
+  const visible = s.sun.stars + (1 - s.sun.stars) * map
+  if (!visible) return
   const close = smooth(-5000, -1000, f.t) * smooth(700, 0, f.t)
   const count = Math.round(clamp((w * h) / 3900, 105, 440))
   for (let i = 0; i < count; i++) {
@@ -15,7 +17,7 @@ export function stars(out: Lights, s: Shot) {
     const x = u * w
     const y = v * h * (0.5 + 0.08 * s.rise + 0.27 * map)
     const energy = 0.5 + 0.5 * Math.sin(time * (0.61 + depth) + id)
-    const a = (0.16 + 0.55 * energy) * (u > 0.2 && u < 0.8 && v > 0.29 ? 0.57 : 1)
+    const a = visible * (0.16 + 0.55 * energy) * (u > 0.2 && u < 0.8 && v > 0.29 ? 0.57 : 1)
     const size = 0.48 + depth ** 5 * 1.58
     const tint = i % 5 === 2 ? 0xffdfb2 : 0xb7ccff
     out.add(x, y, size * unit, tint, a * (1 + close), depth > 0.985 ? 0.5 : 0)
@@ -41,9 +43,9 @@ export function meteors(out: Lights, s: Shot, rains: number[]) {
   const cycle = approaching ? 2.65 : 8
   const phase = (time - 45688) / cycle + 0.32
   const age = mod(phase, 1)
-  const seed = Math.floor(phase)
+  const seed = Math.floor(phase) ^ f.seed
   if (age < 0.64) {
-    const a = smooth(0, 0.1, age) * smooth(0.64, 0.35, age)
+    const a = smooth(0, 0.1, age) * smooth(0.64, 0.35, age) * Math.max(s.sun.stars, s.map)
     const x = (0.906 + noise(seed ^ 730) * 0.057 - age * 0.58) * w
     const y = (0.014 + 0.055 * noise(seed ^ 968) + age * 0.35) * h
     meteor(out, s, x, y, 0.8 + age * 0.42, a, 0.4 + 0.15 * noise(seed ^ 123))
@@ -51,7 +53,7 @@ export function meteors(out: Lights, s: Shot, rains: number[]) {
   for (const at of rains) {
     const elapsed = (f.now - at) / 1000
     for (let i = 0; i < 32; i++) {
-      const key = (at + i * 29) | 0
+      const key = (at + i * 29) ^ f.seed
       const age = elapsed - noise(key) * 4.5
       if (age < 0 || age >= 2) continue
       const x = (noise(key + 2) * 1.22 - age * 0.18) * w
@@ -69,13 +71,13 @@ export function weather(out: Lights, s: Shot, tier: Tier) {
   const n = Math.floor(clamp((w * h) / (rain ? 3200 : 7000), 55, tier.name === 'low' ? 140 : 510))
   const vis = (1 - s.map) * (1 - s.dark * 0.86) * (f.t >= 0 && f.t < 30000 ? 0.32 : 1)
   for (let i = 0; i < n; i++) {
-    const id = i * 31 + 149
+    const id = (i * 31 + 149) ^ f.seed
     const z = noise(id) ** 2
     const q = noise(id + 2)
     const phase = t * (0.7 + q * 0.24) + id
-    const wind = 0.3 * Math.sin(t * 0.39) + 0.65 * Math.cos(phase)
-    const y = mod(noise(id + 3) + t * (rain ? 0.47 + 0.5 * z : 0.027 + 0.055 * z), 1.06) - 0.03
-    const x = mod(q + t * (rain ? -0.085 : 0.009) + 0.017 * wind, 1.06) - 0.03
+    const wind = (0.45 + z) * (0.48 * Math.sin(t * 0.39) + 0.65 * Math.cos(phase))
+    const y = mod(noise(id + 3) + t * (rain ? 0.47 + 0.5 * z : 0.021 + 0.078 * z), 1.06) - 0.03
+    const x = mod(q + t * (rain ? -0.085 : 0.004 + z * 0.009) + 0.017 * wind, 1.06) - 0.03
     const alpha = (0.35 + 0.5 * noise(id + 4)) * (0.28 + 0.72 * z) * vis
     if (rain) {
       out.add(
@@ -83,18 +85,20 @@ export function weather(out: Lights, s: Shot, tier: Tier) {
         y * h,
         (0.46 + z * 0.73) * unit,
         0xb1ceff,
-        alpha * 0.48,
+        alpha * (0.48 + s.sun.day * 0.14),
         0,
         unit * (1 + z * 3),
         -unit * (6 + z * 21),
       )
     } else {
-      const r = unit * (0.84 + z * 2.23)
+      const r = unit * (0.78 + z * 2.54)
+      if (z > 0.9 && tier.name !== 'low')
+        out.add(x * w, y * h, r * 3.5, 0xe0ebff, alpha * 0.25 * s.sun.stars, -1)
       out.add(
         x * w,
         y * h,
         r,
-        0xc6d8ff,
+        s.sun.dusk > 0.55 ? 0xffe4d2 : 0xc6d8ff,
         alpha * (0.86 + 0.12 * Math.sin(TAU * t * 0.21 + i)),
         z > 0.96 ? -0.4 : 0,
       )

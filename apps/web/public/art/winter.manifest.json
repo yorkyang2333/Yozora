@@ -1,6 +1,6 @@
 {
   "id": "winter",
-  "revision": "4038190937a1",
+  "revision": "54af1ad42baa",
   "minClient": "0.1.0",
   "orientation": "landscape",
   "focalPoint": [
@@ -19,6 +19,15 @@
       "src": "art/winter.webp",
       "bytes": 391806,
       "sha256": "07e1bbe67ecbfdadbfcb020bd0479f92b3c3ce73e3c9945ca18dce939f3ff4eb",
+      "depth": 0.1,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "winter-day",
+      "src": "art/winter-day.webp",
+      "bytes": 437704,
+      "sha256": "d1f11e1fda445fd4f6dd7a4cb134a8870682195e5608e09b2c150e63879ae4c7",
       "depth": 0.1,
       "blend": "normal",
       "mask": null

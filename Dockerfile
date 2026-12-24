@@ -7,7 +7,7 @@ RUN pnpm fetch --frozen-lockfile
 COPY . .
 RUN pnpm install --offline --frozen-lockfile && node scripts/art.mjs --check && pnpm build:web
 
-FROM --platform=$BUILDPLATFORM ${REGISTRY}/golang:1.25-bookworm AS backend
+FROM --platform=$BUILDPLATFORM ${REGISTRY}/golang:1.26-bookworm AS backend
 WORKDIR /src
 COPY server/go.* ./
 RUN go mod download

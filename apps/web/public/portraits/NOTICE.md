@@ -1,0 +1,30 @@
+# Yozora 静态角色立绘署名与使用范围
+
+本目录仅供非商业的本地开发与验收。项目代码的 AGPL-3.0-only 许可不覆盖这些图像、角色或商标。发布网站、分发安装包或公开分享含角色的导出图前，应逐项核实原作与衍生素材的权限，保留署名、来源、变更说明和适用许可。名称与商标归各自权利人所有，社区拟人形象不代表厂商背书。
+
+角色立绘来自 [shuaizenge/ai-girls 的素材记录](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/NOTICE.md)，补充视角来自 [lmy414/ai-chan-sheets 的设定图与授权记录](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/版权与授权.md)。表中链接固定到实际使用的上游版本。正面、侧身和背影依次对应文件名中的 `front`、`side`、`back`。每张 `thumb` 取自同角色正面。各图按视角取景，保留原有透明区域或对背景使用 Canvas 遮罩，再等比缩放并编码为单帧 WebP。侧身、背影和部分遮挡细节含模型推定，手持道具可能仅在正面出现。
+
+| 角色与文件名前缀 | 正面及头像 | 侧身与背影 |
+| --- | --- | --- |
+| DeepSeek (`deepseek`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/deepseek/adult/zipzippipe-pixiv-148186519-p00.jpg) | [第 03 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/03_DeepSeek娘_鲸鱼娘/原图切片/横版完整设定图_01_三视图_原图.png) |
+| GPT (`gpt`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/gpt/adult/zipzippipe-pixiv-148186519-p03.jpg) | [第 02 号完整参考三视图](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/参考原图/02_GPT娘_白龙娘/原图_三视图_白_成年_GPT娘.png) |
+| Claude 长裙款 (`claude`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/claude/adult/zipzippipe-pixiv-148186519-p02.jpg) | [第 11 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/11_Claude娘_Anthropic/原图切片/横版完整设定图_01_三视图_原图.png) |
+| Grok (`grok`) | [第 09 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/09_Grok娘_xAI/原图切片/横版完整设定图_01_三视图_原图.png) | 同一张设定图切片 |
+| Kimi (`kimi`) | [第 06 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/06_Kimi娘_Moonshot/原图切片/横版完整设定图_01_三视图_原图.png) | 同一张设定图切片 |
+| Gemini (`gemini`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/gemini/adult/zipzippipe-pixiv-148186519-p04.jpg) | [第 10 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/10_Gemini娘/原图切片/横版完整设定图_01_三视图_原图.png) |
+| 智谱 GLM (`glm`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/glm/adult/zipzippipe-pixiv-148186519-p06.jpg) | [第 01 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/01_智谱GLM娘_阔耳狐娘/原图切片/横版完整设定图_01_三视图_原图.png) |
+| 千问 Qwen (`qwen`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/qwen/adult/zipzippipe-pixiv-148186519-p12.jpg) | [第 05 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/05_通义千问娘_Qwen/原图切片/横版完整设定图_01_三视图_原图.png) |
+| MiniMax 记者形态 (`minimax`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/minimax/adult/zipzippipe-pixiv-148186519-p15.jpg) | [第 08 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/08_MiniMax娘_海螺AI/原图切片/横版完整设定图_01_三视图_原图.png) |
+| Seedance (`seed`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/seed/adult/zipzippipe-pixiv-148186519-p10.jpg) | [第 07 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/07_豆包Seed娘/原图切片/横版完整设定图_01_三视图_原图.png) |
+| Llama (`llama`) | ImageGen 参照 [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/llama/adult/zipzippipe-pixiv-148186519-p13.jpg) 补绘 | 同一张 ImageGen 三视图 |
+| Mistral (`mistral`) | [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/mistral/adult/zipzippipe-pixiv-148186519-p09.jpg) | [第 18 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/18_Mistral娘_法棍猫猫/原图切片/横版完整设定图_01_三视图_原图.png) |
+| 混元 (`hunyuan`) | ImageGen 参照 [ZipZipPipe 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/hunyuan/adult/zipzippipe-pixiv-150718881-p03.jpg) 补绘 | 同一张 ImageGen 三视图 |
+| MiMo 机能外套款 (`mimo`) | [甶丶 立绘](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/mimo/adult/fuh-bilibili-1242097128919007239-01.png) | [第 15 号三视图切片](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/设定图/15_MiMo兔娘_甶丶_机能外套/原图切片/横版完整设定图_01_三视图_原图.png) |
+| 短发豆包 (`doubao`) | [ai-girls 参考官方头像生成的三视图](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/doubao/generated/doubao-turnaround.jpg) | 同一张生成参考图 |
+
+除下列单独说明的形象外，原作署名 [ZipZipPipe（胖次狐）](https://www.pixiv.net/users/18604994)，收录自[《AI 娘化》](https://www.pixiv.net/artworks/148186519)与[《一些更新》](https://www.pixiv.net/artworks/150718881)。原作者公开说明允许分享与再创作，各作品没有统一的开放许可。Mistral 原作具体授权尚待核实。Llama 与混元的三个视角均由本项目用 ImageGen 参照表内原作补绘。
+
+- DeepSeek 的鲸鱼娘原型作者为[上善无形（上善）](https://www.pixiv.net/users/62155430)，ZipZipPipe 添加 DeepSeek 元素与女仆装。该二次设计及本目录对应衍生图按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 署名、非商业、相同方式共享。
+- MiMo 机能外套形象归[甶丶](https://www.bilibili.com/opus/1242097128919007239)，原作许可记录为 CC BY-NC，需署名且限非商业使用。
+- 短发豆包为 ai-girls 根据[豆包官方头像](https://github.com/shuaizenge/ai-girls/blob/0e4d101171fa1ee6034288748343346131cff62c/characters/doubao/README.md)生成的全身参考。官方形象及品牌权利归豆包、字节跳动等相应权利人，未确认开放再分发许可。紫发高马尾的 Seedance 另列。
+- lmy414/ai-chan-sheets 的[设定补全部分](https://github.com/lmy414/ai-chan-sheets/blob/b5a17e4d5b07fe03dde2cc06afae6b44f8aa9f9d/LICENSE)及这里对应的衍生内容适用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。各角色的原作权利与授权限制继续有效。

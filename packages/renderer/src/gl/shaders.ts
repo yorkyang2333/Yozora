@@ -82,6 +82,12 @@ export const worldFS =
 in vec2 screen;
 out vec4 frag;
 uniform sampler2D baseImage;
+uniform sampler2D dayImage;
+uniform sampler2D twilight;
+uniform sampler2D clouds;
+uniform vec4 sun;
+uniform vec4 air;
+uniform vec2 orb;
 uniform sampler2D sparks;
 uniform sampler2D mapImage;
 uniform vec4 plate;
@@ -91,6 +97,7 @@ uniform vec4 view;
 uniform vec3 radianceL;
 uniform vec3 radianceR;
 uniform float time;
+uniform float seed;
 uniform float sweep;
 float hash(vec2 p){
   vec3 p3=fract(vec3(p.xyx)*.1031);
@@ -98,7 +105,13 @@ float hash(vec2 p){
   return fract((p3.x+p3.y)*p3.z);
 }
 vec3 sky(vec2 uv){
+  if(view.z==0.)return vec3(0.);
   return texture(sparks,vec2(uv.x,1.-uv.y)).rgb;
+}
+vec3 paint(vec2 uv){
+  vec3 base=texture(baseImage,uv).rgb;
+  if(sun.x==0.)return base;
+  return mix(base,texture(dayImage,uv).rgb,sun.x);
 }
 float water(vec2 p,bool tall){
   // Near and far shore keep reflected light off the headland and the railway.
@@ -124,13 +137,13 @@ vec3 bay(vec2 uv,vec3 col,float mask,bool tall){
   float shimmer=sin(uv.x*113.+time*.71+uv.y*874.)*sin(uv.y*736.-time*1.81);
   float strength=clamp(depth*7.,.06,1.);
   vec2 shift=vec2(r*.0015,shimmer*.0017)*strength;
-  vec3 drift=texture(baseImage,uv+shift).rgb;
+  vec3 drift=paint(uv+shift);
   float crest=.28+.72*smoothstep(.14,.97,.66*shimmer+r*.26+.3);
   vec2 mirror=vec2(uv.x+shift.x*6.,sea-depth*1.88+shift.y*10.)*plate.zw+plate.xy;
   mirror.x+=(mirror.x-.49)*depth*1.36;
   vec3 echoes=sky(mirror)*crest*.71;
-  vec3 moon=vec3(.66,.76,.9)*crest*pow(max(drift.r-.21,0.),1.19);
-  vec3 horizon=texture(baseImage,vec2(uv.x,sea-depth*.53+shift.y)).rgb;
+  vec3 moon=vec3(.66,.76,.9)*crest*pow(max(drift.r-.21,0.),1.19)*sun.z;
+  vec3 horizon=paint(vec2(uv.x,sea-depth*.53+shift.y));
   return mix(col,drift*(.88+.13*crest)+moon*.36+echoes+horizon*.064,mask);
 }
 vec3 beam(vec2 uv,bool tall){
@@ -151,31 +164,61 @@ void main(){
   bool tall=opts.x>.5;
   bool coast=opts.y>.5;
   float m=phases.x, dark=phases.y, flash=phases.z, warm=phases.w;
-  vec3 c=texture(baseImage,uv).rgb;
-  float energy=max(c.r-.5*c.b,0.)*smoothstep(.44,.66,uv.y);
-  vec2 cell=floor(uv*vec2(72.,54.));
-  float pulse=sin(time*.58+hash(cell)*6.28);
-  c+=vec3(.38,.22,.097)*energy*(.4*warm+.24*pulse);
-  vec3 light=mix(radianceL,radianceR,smoothstep(.05,.95,uv.x));
-  float world=smoothstep(.23,.65,uv.y)*(1.-smoothstep(.87,1.24,uv.y));
-  c+=light*(c*vec3(.47,.34,.34)+.038)*world;
-  if(coast){
-    if(opts.z>.5){
-      float mask=water(uv,tall);
-      if(mask>.0)c=bay(uv,c,mask,tall);
-    }
-    c+=beam(uv,tall);
-  }else if(!tall){
-    vec2 d=uv-vec2(.068,.35);
-    c+=vec3(1.,.62,.27)*(.055+.024*sin(time*2.13)+.022*warm)*exp(-dot(d*vec2(1.9,1.),d*vec2(1.9,1.))*150.);
+  vec3 c=paint(uv);
+  if(coast && opts.z>.5){
+    float mask=water(uv,tall);
+    if(mask>.0)c=bay(uv,c,mask,tall);
   }
+  if(sun.y>0.){
+    c=mix(c,vec3(.043,.051,.17),.39*sun.y);
+    vec4 haze=texture(twilight,uv);
+    c=mix(c,haze.rgb,haze.a*sun.y);
+  }
+  if(sun.w>0. && uv.y<air.z){
+    vec2 extent=plate.zw*view.xy;
+    vec2 d=(uv-orb)*extent/min(extent.x,extent.y);
+    float r=dot(d,d);
+    float halo=.46*exp(-r*47.)+.5*exp(-r*307.)+.56*(1.-smoothstep(.00023,.00034,r));
+    c+=vec3(1.,.69,.38)*halo*(sun.w*.23+sun.y*.59)*(1.-smoothstep(air.z-.06,air.z,uv.y));
+  }
+  if(uv.y<.48){
+    vec2 p=vec2(uv.x*(tall?.68:1.)-air.x,(uv.y-(tall?.21:.1))/(tall?.19:.38));
+    // The cloud strip has transparent edges. Implicit derivatives at the
+    // branch boundary can sample a coarse mip and leave a bright seam.
+    if(p.y>0. && p.y<1.) c+=textureLod(clouds,p,0.).a*air.y*vec3(.95,.81,.74);
+  }
+  if(air.w>.5)c=mix(c,vec3(.095,.168,.278),.11+.19*sun.w);
+  if(sun.z>0.){
+    if(uv.y>.44){
+      vec3 night=texture(baseImage,uv).rgb;
+      // Isolate amber windows. Neutral specular highlights in the bay and
+      // moonlit snow must not inherit the building-by-building light phase.
+      float amber=smoothstep(.09,.24,night.r-night.b)*smoothstep(.34,.66,night.r);
+      float energy=amber*max(night.r-.57*night.b,0.)*smoothstep(.44,.66,uv.y);
+      float cell=hash(floor(uv*vec2(72.,54.))+seed*31.);
+      float pulse=sin(time*.58+cell*6.28);
+      float switchOn=smoothstep(cell*.57,cell*.57+.43,sun.z);
+      c+=vec3(.38,.22,.097)*energy*(.4*warm+.24*pulse)*switchOn;
+      c+=vec3(.77,.41,.107)*energy*switchOn*sun.y;
+    }
+    if(coast)c+=beam(uv,tall)*view.w;
+    else{
+      vec2 d=uv-(tall?vec2(.085,.51):vec2(.068,.35));
+      d.x*=plate.z*view.x/(plate.w*view.y);
+      c+=vec3(1.,.62,.27)*(.055+.024*sin(time*2.13)+.022*warm+.47*sun.y)*sun.z*exp(-dot(d,d)*(tall?850.:150.));
+    }
+  }
+  vec3 light=mix(radianceL,radianceR,smoothstep(.05,.95,screen.x));
+  float world=smoothstep(.23,.65,uv.y)*(1.-smoothstep(.87,1.24,uv.y));
+  float snow=coast?0.:max(c.b-c.r*.43,0.)*smoothstep(.51,.8,uv.y);
+  c+=light*((c*vec3(.47,.34,.34)+.038)*world+snow*.19+.052*(1.-world));
 
   vec2 mapUV=screen;
   if(tall) mapUV.x=screen.x*.63+.126;
   if(opts.w<0.)mapUV.y=min(screen.y/.838,1.);
   float dissolve=m;
   if(opts.w<0.)dissolve*=1.-smoothstep(.753,.833,screen.y);
-  if(opts.w!=0.) c=mix(c,texture(mapImage,mapUV).rgb,dissolve);
+  if(opts.w!=0. && dissolve>0.) c=mix(c,texture(mapImage,mapUV).rgb,dissolve);
   vec3 glow=sky(screen);
   float skyMask=1.-smoothstep(tall?.484:.517,tall?.537:.559,uv.y);
   if(!coast && !tall && uv.x<.115 && uv.y>.198)skyMask*=smoothstep(.008,.024,abs(uv.x-.069));
@@ -237,6 +280,10 @@ float overlap(vec2 p) {
   return 1.;
 }
 void main(){
+  if(controls.z>3.5){
+    frag=vec4(texture(cel,vec2(uv.x,1.-uv.y)).rgb,controls.y);
+    return;
+  }
   vec2 pos=uv;
   if(controls.x<0.)pos.x=1.-pos.x;
   if(controls.z==2.) pos.y*=1.31;

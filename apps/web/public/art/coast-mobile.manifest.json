@@ -1,6 +1,6 @@
 {
   "id": "coast-mobile",
-  "revision": "8cf99f10b72f",
+  "revision": "89cbaeae2cf5",
   "minClient": "0.1.0",
   "orientation": "portrait",
   "focalPoint": [
@@ -19,6 +19,15 @@
       "src": "art/coast-mobile.webp",
       "bytes": 291546,
       "sha256": "b43cf0a801ab821a269e8bc1e527b7ce94e4c5c1896d861333bc1788ff1ddc55",
+      "depth": 0.1,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "coast-day-mobile",
+      "src": "art/coast-day-mobile.webp",
+      "bytes": 351338,
+      "sha256": "6ac51094d8d80aa593482946c5dc7ccdf143a0279cf8d86bb69ae1e329a7fb6e",
       "depth": 0.1,
       "blend": "normal",
       "mask": null

@@ -1,0 +1,112 @@
+[
+  {
+    "scene": "winter",
+    "phases": [
+      [
+        "stars",
+        41
+      ],
+      [
+        "clock",
+        60020
+      ],
+      [
+        "memories",
+        90012
+      ],
+      [
+        "farewell",
+        105013
+      ],
+      [
+        "countdown",
+        110015
+      ],
+      [
+        "last",
+        119012
+      ],
+      [
+        "burst",
+        120017
+      ],
+      [
+        "relay",
+        123012
+      ],
+      [
+        "year",
+        130012
+      ],
+      [
+        "greeting",
+        140010
+      ],
+      [
+        "return",
+        150012
+      ],
+      [
+        "celebration",
+        180010
+      ]
+    ],
+    "errors": [],
+    "requests": []
+  },
+  {
+    "scene": "coast",
+    "phases": [
+      [
+        "stars",
+        27
+      ],
+      [
+        "clock",
+        60006
+      ],
+      [
+        "memories",
+        90003
+      ],
+      [
+        "farewell",
+        105061
+      ],
+      [
+        "countdown",
+        110010
+      ],
+      [
+        "last",
+        119005
+      ],
+      [
+        "burst",
+        120014
+      ],
+      [
+        "relay",
+        123006
+      ],
+      [
+        "year",
+        130005
+      ],
+      [
+        "greeting",
+        140005
+      ],
+      [
+        "return",
+        150006
+      ],
+      [
+        "celebration",
+        180003
+      ]
+    ],
+    "errors": [],
+    "requests": []
+  }
+]

@@ -1,0 +1,232 @@
+.sky dialog.modal {
+  --gold: #ffe1af;
+  width: min(476px, 94vw);
+  isolation: isolate;
+  background: linear-gradient(148deg, #263b5fdf, #101d32ed 61%, #14233be8);
+  border: 1px solid #e3edff49;
+  border-radius: 27px;
+  box-shadow:
+    inset 0 1px 1px #ffffff44,
+    0 32px 100px #0006,
+    0 5px 15px #020c292b;
+  backdrop-filter: blur(24px) saturate(1.28);
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  animation: none;
+}
+.sky dialog.modal::backdrop {
+  background: #020c2066;
+  backdrop-filter: blur(5px);
+  animation: appear 0.22s both;
+}
+.sky dialog.modal[data-leaving='true'] {
+  display: block;
+  z-index: 15;
+  pointer-events: none;
+}
+.sky dialog.modal header {
+  background: #182945dc;
+  border-color: #d3e6ff20;
+}
+.sky dialog.modal header h2 {
+  font-size: 20px;
+  font-weight: 500;
+}
+.sky dialog.modal header button {
+  border-radius: 50%;
+  background: #e5eaff10;
+}
+.sky dialog.modal header button:hover {
+  background: #c0dbff28;
+}
+.sky .contents-panel {
+  gap: 11px;
+}
+.contents-panel .time-info p {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 17px;
+}
+.panel-nav {
+  padding: 4px 14px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #a9ceff0c;
+  box-shadow: inset 0 1px 1px #fff2;
+}
+.panel-nav .option {
+  width: 100%;
+  min-height: 46px !important;
+}
+.panel-nav .option + .option {
+  border-top: 1px solid #e6f2ff14;
+}
+.panel-nav svg:first-child {
+  color: #c2dafe;
+}
+.panel-nav svg:last-child {
+  opacity: 0.6;
+  width: 15px;
+}
+.sky .contents-panel h3 {
+  font-size: 14px;
+  font-weight: 500;
+  color: #c1d7ff;
+  letter-spacing: 0.1em;
+  margin: 6px 0 0;
+}
+.sky .contents-panel .main-btn {
+  width: 100%;
+  border-radius: 80px;
+  border: 0;
+  min-height: 48px;
+  background-color: #ffdc9e;
+  color: #24243a;
+  font-size: 16px;
+}
+.sky .contents-panel .main-btn > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sky .contents-panel .glass-toggle > div {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  overflow: visible;
+}
+.sky .contents-panel .glass-toggle label {
+  align-items: start;
+  color: inherit;
+  justify-content: center;
+}
+.sky .contents-panel .glass-toggle label span {
+  color: inherit;
+  font-size: 15px;
+  font-weight: 400;
+}
+.sky .contents-panel .glass-toggle button {
+  position: relative;
+  border: none;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  background: none;
+}
+.sky .contents-panel .mix-track > div {
+  width: 100%;
+  color: #f0f6ff;
+}
+.sky .contents-panel .mix-track label,
+.sky .contents-panel .mix-track span {
+  color: #f0f6ff;
+}
+.sky dialog.panel-companion {
+  width: min(530px, 94vw);
+}
+.sky .cast-preview {
+  height: clamp(110px, 25svh, 280px);
+  background:
+    radial-gradient(ellipse at 60% 55%, #324c7780, #0b1b38b5),
+    url(/art/map.webp) center 29% / cover;
+  border-radius: 18px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.cast-preview img {
+  position: absolute;
+  height: 96%;
+  width: 100%;
+  object-fit: contain;
+}
+.cast-preview strong {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  font: 500 22px var(--serif);
+  color: #fff0cd;
+  text-shadow: 0 2px 6px #07122a;
+}
+.sky .cast-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+.sky .cast-grid button {
+  flex-direction: column;
+  justify-content: end;
+  padding: 4px 0;
+  gap: 3px;
+  border-radius: 14px;
+  font-size: clamp(10px, 2.5vw, 12px);
+  border-color: transparent;
+  background: linear-gradient(#b8caff20, #7da1de0f);
+  transition:
+    scale 0.32s cubic-bezier(0.2, 1.35, 0.38, 1),
+    background 0.2s;
+}
+.sky .cast-grid button[aria-pressed='true'] {
+  background: linear-gradient(#ffdc9652, #ffdc9616);
+  box-shadow: inset 0 0 0 1px #ffe7ad;
+}
+.sky .cast-grid button:active {
+  scale: 0.94;
+}
+.sky .cast-grid img {
+  width: 85%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  max-width: 70px;
+}
+.sky .cast-grid span {
+  max-width: 98%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sky .glass-choice {
+  width: 100%;
+  display: flex;
+}
+.sky .glass-choice [role='radio'] {
+  border: 0;
+  padding: 6px;
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--ivory);
+  border-radius: 99px;
+}
+.sky .glass-choice [aria-checked='true'] {
+  color: var(--gold);
+  background: #d5e5ff23;
+}
+.sky .contents-panel :is(input, select, textarea):focus {
+  border-color: #ffdc99;
+}
+.sky .contents-panel input[type='checkbox']::before {
+  transition: translate 0.27s cubic-bezier(0.23, 1.32, 0.38, 1);
+}
+.sky .contents-panel input[type='checkbox']:checked::before {
+  left: 3px;
+  translate: 19px 0;
+}
+@media (max-width: 365px) {
+  .sky .cast-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cast-preview strong {
+    font-size: 16px;
+  }
+}
+@media (max-height: 500px) {
+  .sky dialog.modal header {
+    padding-block: 4px;
+  }
+  .sky dialog.modal {
+    max-height: 94svh;
+  }
+}

@@ -1,11 +1,12 @@
-import type { Firework, Quality, RenderFrame, Scene, Stage } from '@yozora/contracts'
+import type { Firework, Quality, RenderFrame, Scene, SceneLighting, Stage } from '@yozora/contracts'
 import type { Backend, Layers } from './backend'
 import { GLBackend } from './gl'
 import { CanvasBackend } from './canvas'
-import { clamp, mix } from './math'
+import { clamp, mix, smooth } from './math'
 import { AdaptiveQuality } from './quality'
 import { shot, type Scenery } from './scenes/layout'
-import { createSky } from './scenes/sky'
+import { createClouds, createSky, twilight } from './scenes/sky'
+import { lighting } from './scenes/lighting'
 import { characterWind } from './scenes/wind'
 import { turnAt, catchingSnow } from './backend'
 import { createCoach } from './scenes/train'
@@ -13,6 +14,8 @@ import { Lights } from './fx/lights'
 import { meteors, stars, weather } from './fx/atmosphere'
 import { ParticleType } from './fx/digits'
 import { Pyrotechnics } from './fx/fireworks'
+
+export { lighting }
 
 export function assetURL(id: string, assets?: Record<string, string>) {
   const builtin = '/art/' + id + '.webp'
@@ -36,7 +39,16 @@ async function loadImage(src: string, existing?: HTMLImageElement) {
   return image
 }
 
-class NightStage implements Stage {
+async function loadPlate(src: string, fallback: string, existing?: HTMLImageElement) {
+  try {
+    return await loadImage(src, existing)
+  } catch (error) {
+    if (src === fallback) throw error
+    return loadImage(fallback, existing)
+  }
+}
+
+class SceneStage implements Stage {
   private canvas!: HTMLCanvasElement
   private backend!: Backend
   private art?: Scenery
@@ -54,6 +66,8 @@ class NightStage implements Stage {
   private targetX = 0
   private targetY = 0
   private map = 0
+  private switchPending = false
+  private switchAt?: number
   private generation = 0
   private last?: RenderFrame
   private dirty = true
@@ -120,7 +134,10 @@ class NightStage implements Stage {
       this.restore()
     } else this.fallback()
     this.layers = {
-      coaches: [createCoach(false), createCoach(true)],
+      coaches: [createCoach(false), createCoach(true), createCoach(false, true), createCoach(true, true)],
+      clouds: createClouds(),
+      capture: false,
+      fade: 0,
       sky: new Lights(60000),
       front: new Lights(60000),
       glow: [],
@@ -140,21 +157,39 @@ class NightStage implements Stage {
     portrait: boolean,
     assets?: Record<string, string>,
     existing?: HTMLImageElement,
+    additions?: SceneLighting,
   ) {
     if (this.disposed) return
     const key = ++this.generation
     const name = scene + (portrait ? '-mobile' : '')
     const char = scene === 'winter' ? 'girl' : 'girl-coast'
     const main = assetURL(name, assets)
-    const [image, girl] = await Promise.all([
-      loadImage(main, existing).catch((error) => {
-        if (main !== assetURL(name)) return loadImage(assetURL(name), existing)
-        throw error
-      }),
-      loadImage(assetURL(char, assets)).catch(() => undefined),
+    const dayName = scene + '-day' + (portrait ? '-mobile' : '')
+    const daySrc = assetURL(dayName, assets)
+    const builtin = assetURL(name)
+    const daylight = assetURL(dayName)
+    const wantsDay = lighting(additions?.hour, -120000).day > 0
+    // Keep the old art attached until the replacement is ready. When opening
+    // from an upload, wait to see whether its geometry really is custom.
+    const plate = loadPlate(main, builtin, existing)
+    const daySource = (image?: HTMLImageElement) => {
+      const builtIn = main === builtin || image?.src === new URL(builtin, location.origin).href
+      if (!builtIn && daySrc === daylight) return
+      return { url: daySrc, fallback: builtIn ? daylight : daySrc }
+    }
+    const dayPlate = async () => {
+      if (!wantsDay) return
+      const source = daySource(main === builtin ? undefined : await plate)
+      if (source) return loadPlate(source.url, source.fallback, existing).catch(() => undefined)
+    }
+    const [image, girl, dayImage] = await Promise.all([
+      plate,
+      additions?.staticPortrait ? undefined : loadImage(assetURL(char, assets)).catch(() => undefined),
+      dayPlate(),
     ])
     if (key !== this.generation || this.disposed) return
-    this.art = { image, scene, portrait, girl }
+    this.switchPending = !!this.art && this.art.portrait === portrait && this.art.image.src !== image.src
+    this.art = { image, scene, portrait, girl, dayImage, daySrc: wantsDay ? undefined : daySource(image) }
     this.dirty = true
   }
 
@@ -167,7 +202,14 @@ class NightStage implements Stage {
   setQuality(level: Quality) {
     this.quality = level
     this.adaptive.set(level, this.backend instanceof CanvasBackend)
+    this.publishQuality()
     this.dirty = true
+  }
+  private publishQuality() {
+    const data = this.canvas.dataset
+    const post = this.adaptive.post ? 'on' : 'off'
+    if (data.quality !== this.adaptive.tier.name) data.quality = this.adaptive.tier.name
+    if (data.post !== post) data.post = post
   }
   pointer(x: number, y: number) {
     this.targetX = clamp(x) * 2 - 1
@@ -184,7 +226,28 @@ class NightStage implements Stage {
 
   private prepare(f: RenderFrame) {
     if (f.t >= -120000 && f.t < -10500) this.type.warm(f.year, f.seed, this.adaptive.tier)
-    if (f.snowAt !== undefined && !this.catchRequested) {
+    const art = this.art
+    if (art?.daySrc && f.hour !== undefined && f.hour >= 4.9 && f.hour < 19) {
+      const src = art.daySrc
+      art.daySrc = undefined
+      loadPlate(src.url, src.fallback)
+        .then((image) => {
+          if (this.art === art && !this.disposed) {
+            art.dayImage = image
+            art.twilight = undefined
+            this.dirty = true
+          }
+        })
+        .catch(() => undefined)
+    }
+    const poses =
+      !f.staticPortrait &&
+      f.character &&
+      art?.scene === 'winter' &&
+      !!art.girl &&
+      !art.girl.src.includes('/uploads/') &&
+      !f.reduced
+    if (poses && f.snowAt !== undefined && !this.catchRequested) {
       this.catchRequested = true
       loadImage(assetURL('girl-snow'))
         .then((img) => {
@@ -193,9 +256,7 @@ class NightStage implements Stage {
             this.dirty = true
           }
         })
-        .catch(() => {
-          this.catchRequested = false
-        })
+        .catch(() => undefined)
     }
     if (f.map && !this.chartRequested) {
       this.chartRequested = true
@@ -213,7 +274,7 @@ class NightStage implements Stage {
           }
         })
     }
-    if (f.character && this.art?.scene === 'winter' && f.t >= -120000 && f.t < 30000 && !this.turnRequested) {
+    if (poses && f.t >= -120000 && f.t < 30000 && !this.turnRequested) {
       this.turnRequested = true
       loadImage(assetURL('girl-turn'))
         .then((img) => {
@@ -229,38 +290,34 @@ class NightStage implements Stage {
     if (!this.backend || this.disposed) return
     const prev = this.last
     const dt = prev ? f.now - prev.now : Infinity
-    const skip =
-      prev &&
-      !this.dirty &&
-      dt >= 0 &&
-      dt < 1000 / this.adaptive.tier.fps - 1 &&
-      Math.abs(f.t - prev.t) < 1000 / this.adaptive.tier.fps &&
-      Math.floor(f.t / 1000) === Math.floor(prev.t / 1000) &&
-      f.digits === prev.digits &&
-      prev.map === f.map &&
-      prev.reduced === f.reduced &&
-      prev.character === f.character &&
-      prev.snowAt === f.snowAt &&
-      prev.weather === f.weather
-    if (skip) return
+    if (!this.adaptive.shouldDraw(f, prev, this.dirty, performance.now())) return
+    this.publishQuality()
     this.prepare(f)
     this.dirty = false
     this.last = { ...f }
-    this.adaptive.measure(performance.now())
     const l = this.layers
     l.density = this.adaptive.density(this.width, this.height, this.dpr)
     l.tier = this.adaptive.tier
     l.post = this.adaptive.post
-    const w = Math.round(this.width * l.density),
-      h = Math.round(this.height * l.density)
+    const w = Math.max(1, Math.round(this.width * l.density)),
+      h = Math.max(1, Math.round(this.height * l.density))
+    const resized = this.active.width !== w || this.active.height !== h
     if (this.active.width !== w) this.active.width = w
     if (this.active.height !== h) this.active.height = h
-    const seek = !prev || dt < 0 || dt > 500 || f.reduced
+    const seek = !prev || dt < 0 || dt > 500 || Math.abs(f.t - prev.t - dt) > 100 || f.reduced
+    const portraitChanged = prev?.staticPortrait !== f.staticPortrait || prev?.character !== f.character
+    const snap = seek || portraitChanged || resized || (this.switchPending && !dt)
+    l.capture = this.switchPending && !snap
+    this.switchPending = false
+    if (snap) this.switchAt = undefined
+    else if (l.capture) this.switchAt = f.now
+    l.fade = this.switchAt === undefined ? 0 : smooth(690, 0, f.now - this.switchAt)
+    if (!l.fade) this.switchAt = undefined
     const ease = seek ? 1 : 1 - Math.exp(-dt / 205)
     this.x = mix(this.x, f.reduced ? 0 : this.targetX, ease)
     this.y = mix(this.y, f.reduced ? 0 : this.targetY, ease)
     const direction = f.map ? 1 : -1
-    this.map = seek ? Number(f.map) : clamp(this.map + (direction * dt) / 750)
+    this.map = seek || (!dt && prev?.map !== f.map) ? Number(f.map) : clamp(this.map + (direction * dt) / 750)
     const s = shot(
       this.width,
       this.height,
@@ -269,8 +326,10 @@ class NightStage implements Stage {
       this.map * this.map * (3 - 2 * this.map),
       this.x,
       this.y,
+      l.fade,
     )
     const count = l.tier.particles
+    l.twilight = this.art && s.sun.dusk ? twilight(this.art, s.sun.morning, s.horizon) : undefined
     l.front.reset(count)
     l.sky.reset(count)
     l.dust = this.type.draw(l.front, s, l.tier)
@@ -302,6 +361,7 @@ class NightStage implements Stage {
   }
 
   dispose() {
+    if (this.disposed) return
     this.disposed = true
     ++this.generation
     this.backend?.dispose()
@@ -317,5 +377,5 @@ class NightStage implements Stage {
 }
 
 export function createStage(): Stage {
-  return new NightStage()
+  return new SceneStage()
 }

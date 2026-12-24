@@ -17,7 +17,12 @@ for (const scene of ['winter', 'coast']) {
       blend: 'normal',
       mask: null,
     })
-    const layers = [layer(id, 0.1), layer(scene === 'winter' ? 'girl' : 'girl-coast', 0.9), layer('map', 0)]
+    const layers = [
+      layer(id, 0.1),
+      layer(scene + '-day' + (vertical ? '-mobile' : ''), 0.1),
+      layer(scene === 'winter' ? 'girl' : 'girl-coast', 0.9),
+      layer('map', 0),
+    ]
     if (scene === 'winter') layers.push(layer('girl-turn', 0.9), layer('girl-snow', 0.9))
     const audio = [scene, 'tick', 'bell', 'firework', 'train'].map((name) => asset('sounds/' + name + '.mp3'))
     const revision = createHash('sha256')

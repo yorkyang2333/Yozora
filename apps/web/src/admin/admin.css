@@ -1,8 +1,16 @@
+@import 'tailwindcss' source(none);
+@source '../components/liquid-glass/glass-button.tsx';
+@source '../components/liquid-glass/glass-layer.tsx';
+@source '../components/liquid-glass/controls/Switch.tsx';
+@source '../components/liquid-glass/controls/RangeSlider.tsx';
+@source '../components/liquid-glass/controls/shared.ts';
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Director controls use the 1672 × 941 reference frame as a proportional grid. */
 .yo-admin {
-  --line: rgba(194, 202, 221, 0.3);
-  --edge: rgba(221, 225, 235, 0.49);
-  --dim: #b8c3db;
+  --line: rgba(189, 208, 246, 0.22);
+  --edge: rgba(221, 232, 255, 0.4);
+  --dim: #c0cce4;
   --gold: #ffdc93;
   --green: #6decb9;
   --font: clamp(15px, 1.235vw, 28px);
@@ -10,7 +18,7 @@
   --serif: 'Songti SC', 'Noto Serif CJK SC', 'Yu Mincho', 'Times New Roman', serif;
   --sidebar: clamp(192px, 15.68vw, 370px);
   --header: clamp(72px, 5.88vw, 135px);
-  --radius: clamp(8px, 0.72vw, 18px);
+  --radius: clamp(14px, 1.15vw, 23px);
   color-scheme: dark;
   position: fixed;
   inset: 0;
@@ -19,7 +27,10 @@
   grid-template-columns: var(--sidebar) minmax(0, 1fr);
   align-items: start;
   color: #f7f5f1;
-  background: radial-gradient(ellipse at 63% 61%, #10131b, #0a0d14 69%, #090c12);
+  background:
+    radial-gradient(ellipse at 63% 1%, #25477473, transparent 61%),
+    radial-gradient(ellipse at 94% 80%, #3d314e48, transparent 48%),
+    linear-gradient(155deg, #10192a, #090e18 80%);
   font:
     400 var(--font)/1.4 'PingFang SC',
     'Hiragino Sans',
@@ -59,46 +70,67 @@
   align-items: center;
   gap: 0.5em;
   padding: 0.52em 0.95em;
-  border-radius: 0.4em;
+  border-radius: 0.68em;
   border: 1px solid var(--edge);
-  background-color: #ffffff05;
+  background-color: #ffffff09;
   transition:
-    background-color 0.18s,
-    border-color 0.18s;
+    background-color 0.14s,
+    border-color 0.14s,
+    scale 0.14s cubic-bezier(0.2, 0.85, 0.35, 1.25);
   text-align: center;
 }
-.yo-admin :is(button, a):hover:not(:disabled) {
+.yo-admin :is(button, a):hover:not(:disabled, [data-glass-host], .ya-primary) {
   background-color: #ffffff13;
   border-color: #e0ded6;
+}
+.yo-admin :is(button, a):not([data-glass-host]):active:not(:disabled) {
+  scale: 0.965;
+  transition-duration: 50ms;
+}
+.yo-admin [data-glass-host] {
+  height: auto;
+  min-height: 2.55em;
+  white-space: normal;
 }
 .yo-admin :focus-visible {
   outline: 2px solid var(--gold);
 }
 .yo-admin :disabled {
-  opacity: 0.47;
+  opacity: 0.6;
   cursor: default;
 }
 .yo-admin .ya-primary {
   color: #18120b;
   font-weight: 600;
-  background: linear-gradient(172deg, #ffe5a4, #f7ca73);
+  background-color: #ffda8c;
   border-color: #fee7b0;
 }
 .yo-admin .ya-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background-color: #ffe3a5;
 }
 .yo-admin .ya-danger {
   color: #ffc5c2;
   border-color: #eb9e9a;
-  background: #632d3066;
+  background-color: #622c35;
 }
 .yo-admin :is(input:not([type='checkbox'], [type='range']), select, textarea) {
   min-width: 0;
   padding: 0.57em 0.75em;
   border: 1px solid var(--edge);
-  border-radius: 0.45em;
-  background: #0c0f16;
+  border-radius: 0.63em;
+  background: #090f1dcc;
   color: #f5f5f5;
+}
+.yo-admin :is(input, textarea)::placeholder {
+  color: #aabad1;
+}
+.yo-admin input[type='file']::file-selector-button {
+  background: #23314c;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 0.45em;
+  margin-right: 0.65em;
+  padding: 0.2em 0.6em;
 }
 .yo-admin input[type='file'] {
   width: 100%;
@@ -168,7 +200,8 @@
 }
 .yo-admin .ya-side {
   border-right: 1px solid var(--line);
-  background: #090b11a1;
+  background: #080e1ac2;
+  backdrop-filter: blur(22px) saturate(125%);
   height: 100dvh;
   min-height: 32em;
   position: sticky;
@@ -197,12 +230,16 @@
   gap: 1.05em;
   letter-spacing: 0.1em;
   background: transparent;
-  border-radius: 0.34em;
+  border-radius: 0.73em;
   white-space: nowrap;
 }
 .ya-side nav button[aria-current='page'] {
   color: #fffdf6;
-  background: linear-gradient(90deg, #ffffff1a, #ffffff20);
+  background: linear-gradient(115deg, #ffedc927, #c0d9ff19);
+  box-shadow:
+    inset 0 1px 1px #ffffff1c,
+    inset 0 0 0 1px #f4f7ff17,
+    0 6px 18px #040a1829;
 }
 .ya-side nav button[aria-current='page'] svg {
   color: var(--gold);
@@ -210,11 +247,12 @@
 .ya-side nav button[aria-current='page']:before {
   content: '';
   position: absolute;
-  top: 0;
+  top: 19%;
   left: 0;
-  bottom: 0;
-  width: 0.26em;
-  border-radius: 0.34em 0 0 0.34em;
+  bottom: 19%;
+  width: 0.19em;
+  border-radius: 1em;
+  box-shadow: 0 0 0.8em #eec46a55;
   background: var(--gold);
 }
 .ya-profile {
@@ -247,7 +285,12 @@
   aspect-ratio: 1;
   border: 1px solid #e6dfd8aa;
   border-radius: 50%;
-  background: #526487 url(/art/girl-turn.webp) 19% 4% / 185% auto no-repeat;
+  display: grid;
+  place-content: center;
+  background: linear-gradient(155deg, #5f719a, #303d61 80%);
+  box-shadow: inset 0 1px 2px #ffffff47;
+  font-family: var(--serif);
+  font-weight: 600;
   flex-shrink: 0;
 }
 .ya-popover {
@@ -256,7 +299,8 @@
   left: 0;
   right: 0;
   padding: 0.65em;
-  background: #161b24;
+  background: #152138f7;
+  box-shadow: 0 10px 28px #04091361;
   border: 1px solid var(--line);
   border-radius: 0.65em;
   display: grid;
@@ -265,12 +309,15 @@
 }
 .ya-main {
   min-width: 0;
+  /* Clip the decorative glass canvases while their resize observers catch up. */
+  overflow: clip;
 }
 .ya-head {
+  background: #0a101d45;
   height: var(--header);
   border-bottom: 1px solid var(--line);
   display: flex;
-  gap: 1.55em;
+  gap: clamp(10px, 1.5vw, 28px);
   padding-left: 2.5%;
   padding-right: 1.6%;
   align-items: center;
@@ -284,11 +331,19 @@
 }
 .ya-live {
   border-left: 1px solid var(--line);
-  padding-left: 1.5em;
+  padding-left: 1.25em;
   line-height: 1.25;
   color: var(--green);
-  font-size: 1.15em;
-  letter-spacing: 0.1em;
+  font-size: 0.95em;
+  letter-spacing: 0.06em;
+}
+.ya-private {
+  color: var(--gold);
+  background: #ffce6914;
+  border: 1px solid #fddb9255;
+  padding: 0.34em 0.73em;
+  border-radius: 2em;
+  font-size: 0.82em;
 }
 .ya-number {
   margin-left: auto;
@@ -300,7 +355,7 @@
 .ya-head a {
   padding: 0.43em 0.85em 0.43em 1.25em;
   gap: 0.32em;
-  border-color: #ddd7d4d6;
+  border-color: var(--edge);
   background: transparent;
   letter-spacing: 0.08em;
 }
@@ -322,6 +377,7 @@
   border-radius: var(--radius);
   overflow: hidden;
   background: #071125;
+  box-shadow: 0 10px 30px #04081463;
 }
 .ya-frame iframe {
   display: block;
@@ -337,8 +393,9 @@
   right: 1.8%;
   top: 3%;
   border: 1px solid var(--edge);
-  background: #0a0d15e0;
-  border-radius: 0.55em;
+  background: #080f1edb;
+  backdrop-filter: blur(14px);
+  border-radius: 1.5em;
   padding: 0.38em 0.88em;
   display: flex;
   align-items: center;
@@ -363,6 +420,8 @@
   font-size: 0.84em;
   color: var(--gold);
   padding: 0.38em 0.74em;
+  border-color: #ffdc9388;
+  background: #ffdc930a;
 }
 .ya-transport {
   display: flex;
@@ -400,34 +459,70 @@
   color: #b8b7bb;
   margin: 0 0.8em;
 }
-.ya-scrubber input[type='range'] {
+.ya-glass-range {
+  padding: 0.22em 0;
+  min-width: 0;
+}
+.ya-glass-range > [data-theme] {
+  max-width: none;
+}
+.ya-glass-range > [data-theme] > :first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ya-glass-range:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.ya-scrubber > input[type='range'] {
   margin: 0.25em 0 0.2em;
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  height: 1.1em;
+  height: 1.32em;
   padding: 0;
   border: 0;
   cursor: pointer;
-  background: linear-gradient(90deg, #ffda8a var(--progress), #52545c var(--progress)) center / 100% 0.23em
+  background: linear-gradient(90deg, #ffda8a var(--progress), #8ea2ce70 var(--progress)) center / 100% 0.28em
     no-repeat;
   z-index: 1;
+  touch-action: pan-y;
 }
-.ya-scrubber input::-webkit-slider-thumb {
+/* Native controls handle drag, touch cancellation and keys. Animate the lens size only. */
+.ya-scrubber > input::-webkit-slider-thumb {
   appearance: none;
-  width: 0.94em;
-  height: 0.94em;
-  border: 1px solid #ffe3a0;
-  border-radius: 50%;
-  box-shadow: 0 0 0.9em #ffca6599;
-  background: #f3c875;
+  width: 1.52em;
+  height: 1em;
+  border: 1px solid #fff0bd;
+  border-radius: 1em;
+  box-shadow:
+    inset 0 1px 2px #fff8e8a8,
+    0 0 0.9em #ffca656b;
+  background: linear-gradient(170deg, #fff0bd, #f5bd5d);
+  transition: scale 120ms;
 }
-.ya-scrubber input::-moz-range-thumb {
-  width: 0.94em;
-  height: 0.94em;
-  border: 1px solid #ffe3a0;
-  border-radius: 50%;
-  background: #f3c875;
+.ya-scrubber > input::-moz-range-thumb {
+  width: 1.52em;
+  height: 1em;
+  border: 1px solid #fff0bd;
+  border-radius: 1em;
+  box-shadow:
+    inset 0 1px 2px #fff8e8a8,
+    0 0 0.9em #ffca656b;
+  background: linear-gradient(170deg, #fff0bd, #f5bd5d);
+  transition: scale 120ms;
+}
+.ya-scrubber > input:active::-webkit-slider-thumb {
+  scale: 1.32;
+  background: linear-gradient(170deg, #fff5dabe, #ffbf4aa6);
+}
+.ya-scrubber > input:active::-moz-range-thumb {
+  scale: 1.32;
+  background: linear-gradient(170deg, #fff5dabe, #ffbf4aa6);
 }
 .ya-marks {
   position: relative;
@@ -469,7 +564,11 @@
   font-size: 0.91em;
 }
 .ya-card {
-  background: linear-gradient(126deg, #ffffff06, #ffffff02), #10121ae6;
+  background: linear-gradient(145deg, #c6d8ff0e, #9dadcf05), #10192ad9;
+  box-shadow:
+    inset 0 1px 0 #eef3ff12,
+    0 12px 38px #04071329;
+  backdrop-filter: blur(18px) saturate(118%);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 1.4em;
@@ -501,7 +600,7 @@
   appearance: none;
   padding: 0.42em 1.9em 0.42em 0.8em;
   line-height: 1.3;
-  background: transparent;
+  background: #060d1b40;
 }
 .ya-selects label select option {
   background: #121622;
@@ -520,7 +619,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.92em;
 }
-.ya-pad button {
+.ya-pad .ya-cue {
+  background-color: #25334d;
+  color: #f7f9ff;
   flex-direction: column;
   gap: 0.56em;
   font-size: 0.93em;
@@ -529,6 +630,9 @@
   padding: 0.5em 0.2em;
   min-height: 5.8em;
   line-height: 1.2;
+}
+.yo-admin .ya-pad .ya-cue:hover:not(:disabled) {
+  background-color: #33476c;
 }
 .ya-pad svg {
   width: 2.3em;
@@ -612,14 +716,29 @@ main > .ya-card,
   gap: 1em;
 }
 .ya-grid .ya-check {
-  display: flex;
-  align-items: center;
-  gap: 0.72em;
+  display: grid;
+  gap: 0.45em;
+}
+.ya-check > div {
+  justify-content: space-between;
+  min-height: 44px;
+}
+.ya-check label > span {
+  color: inherit;
+  font: inherit;
   cursor: pointer;
 }
-.ya-check input {
-  height: 1.1em;
-  width: 1.1em;
+.yo-admin .ya-check button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 2em;
+}
+.ya-check canvas {
+  max-width: none;
+}
+.ya-item audio {
+  max-width: 100%;
 }
 .ya-grid .ya-editor {
   font:
@@ -652,7 +771,11 @@ main > .ya-card,
   padding: 1em;
 }
 .yo-admin .ya-auth {
-  background: #101520ed;
+  background: #0e172bcb;
+  backdrop-filter: blur(28px) saturate(125%);
+  box-shadow:
+    inset 0 1px #ffffff21,
+    0 20px 72px #00071477;
   width: min(25em, 100%);
   padding: 1.8em;
   gap: 1em;
@@ -675,7 +798,7 @@ main > .ya-card,
 }
 .ya-modal {
   color: #f8f6ef;
-  background: #121724;
+  background: #141d31;
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   max-height: 80dvh;
@@ -705,8 +828,23 @@ main > .ya-card,
   justify-content: flex-start;
   overflow-wrap: anywhere;
 }
+.ya-progress {
+  position: fixed;
+  pointer-events: none;
+  z-index: 12;
+  top: 0.8em;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #121d32f5;
+  color: var(--gold);
+  padding: 0.57em 1em;
+  font-size: 0.85em;
+  border: 1px solid var(--line);
+  border-radius: 2em;
+}
 .ya-notice {
   position: fixed;
+  pointer-events: none;
   bottom: 1.5em;
   left: 50%;
   transform: translateX(-50%);
@@ -728,6 +866,7 @@ main > .ya-card,
   color: #ffc0b8;
 }
 .ya-notice button {
+  pointer-events: auto;
   border: 0;
   background: transparent;
   padding: 0.3em;
@@ -760,7 +899,7 @@ main > .ya-card,
   .ya-director .ya-controls {
     padding: 1em;
   }
-  .ya-pad button {
+  .ya-pad .ya-cue {
     min-height: 4.7em;
   }
   .ya-switch {
@@ -838,7 +977,7 @@ main > .ya-card,
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .ya-head {
-    font-size: 0.92em;
+    font-size: 0.86em;
     gap: 1em;
   }
   .ya-controls .ya-primary {
@@ -870,7 +1009,7 @@ main > .ya-card,
     z-index: 4;
     min-height: 0;
     height: auto;
-    background: #10131df8;
+    background: #0e1626ed;
     border-bottom: 1px solid var(--line);
     padding: 0 5px;
   }
@@ -908,9 +1047,12 @@ main > .ya-card,
     font-size: 0.95em;
   }
   .ya-head {
-    padding: 0 0.85em;
+    padding: 0.64em 0.95em;
     font-size: 0.84em;
-    gap: 0.5em;
+    gap: 0.58em 0.85em;
+    min-height: var(--header);
+    height: auto;
+    flex-wrap: wrap;
   }
   .ya-head h1 {
     font-size: 1.42em;
@@ -953,27 +1095,27 @@ main > .ya-card,
   .ya-marks button {
     font-size: clamp(9px, 2.75vw, 12px);
   }
-  .ya-scrubber input[type='range'] {
+  .ya-scrubber > input[type='range'] {
     height: 1.85em;
     margin-bottom: 0.1em;
   }
-  .ya-scrubber input::-webkit-slider-thumb {
-    width: 1.24em;
-    height: 1.24em;
+  .ya-scrubber > input::-webkit-slider-thumb {
+    width: 1.65em;
+    height: 1.15em;
   }
   .ya-selects {
     grid-template-columns: 1fr;
   }
   .yo-admin .ya-selects label select,
   .ya-modal button,
-  .ya-grid button {
+  .ya-grid button:not([role='switch']) {
     min-height: 44px;
   }
   .ya-pad {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75em;
   }
-  .ya-pad button {
+  .ya-pad .ya-cue {
     min-height: 5.15em;
   }
   .ya-switch {
@@ -999,10 +1141,36 @@ main > .ya-card,
     margin-bottom: 0;
   }
 }
-@media (max-width: 420px) {
-  .ya-live,
+@media (max-width: 520px) {
+  .ya-head {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 0.6em;
+    row-gap: 0.38em;
+  }
+  .ya-head h1 {
+    grid-column: 1/3;
+  }
+  .ya-head a {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .ya-head .ya-live {
+    border: none;
+    padding: 0;
+  }
+  .ya-head .ya-number {
+    grid-column: 3;
+    margin: 0;
+    justify-self: end;
+  }
+  .ya-head .ya-private {
+    justify-self: start;
+    padding: 0.16em 0.6em;
+  }
   .ya-head .ya-dim {
-    display: none;
+    font-size: 0.88em;
   }
   .ya-head h1 {
     font-size: 1.32em;
@@ -1016,20 +1184,29 @@ main > .ya-card,
   .ya-marks button {
     font-variant-numeric: tabular-nums;
     letter-spacing: 0;
+    width: max-content;
+    padding-inline: 0;
+    white-space: nowrap;
+    font-size: clamp(10px, 2.8vw, 12px);
+    min-height: 44px;
+    justify-content: flex-start;
   }
   .ya-marks time {
     font-size: 0.92em;
   }
-  .ya-marks button {
-    width: fit-content;
-    padding-inline: 0;
-    white-space: nowrap;
+  .ya-marks button:nth-child(3) {
+    transform: translateX(-75%);
   }
-  .yo-admin:lang(en) .ya-marks button span,
-  .yo-admin:lang(ja) .ya-marks button span {
-    max-width: 5.5em;
-    white-space: normal;
-    overflow-wrap: anywhere;
+  .ya-marks button:nth-child(3)::before {
+    align-self: flex-start;
+    margin-left: 72%;
+  }
+  .ya-marks button:nth-child(4) {
+    transform: translateX(-30%);
+  }
+  .ya-marks button:nth-child(4)::before {
+    align-self: flex-start;
+    margin-left: 27%;
   }
   .ya-scrubber {
     padding-right: 1.3%;
@@ -1038,8 +1215,69 @@ main > .ya-card,
     min-width: 0;
   }
 }
+@media (max-width: 470px) {
+  .yo-admin:is(:lang(en), :lang(ja)) .ya-side nav button {
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .yo-admin:is(:lang(en), :lang(ja)) .ya-side nav button span {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .yo-admin .ya-side nav button {
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .yo-admin .ya-side nav button span {
+    display: none;
+  }
+}
+@media (min-width: 651px) and (max-width: 1000px) and (max-height: 530px) {
+  .yo-admin .ya-side {
+    min-height: 0;
+  }
+  .ya-side .ya-logo,
+  .ya-side nav button span {
+    display: none;
+  }
+  .ya-side nav {
+    padding-top: 0.65em;
+    gap: 0.32em;
+  }
+  .ya-profile {
+    padding: 0.4em 0;
+  }
+}
+@keyframes ya-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ya-main main,
+  .ya-popover,
+  .ya-modal[open],
+  .ya-notice,
+  .ya-private {
+    animation: ya-in 155ms cubic-bezier(0.16, 0.65, 0.4, 1) both;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .yo-admin * {
     transition: none !important;
+    animation: none !important;
+    scale: none !important;
+  }
+  .ya-scrubber > input::-webkit-slider-thumb {
+    transition: none;
+    scale: none !important;
+  }
+  .ya-scrubber > input::-moz-range-thumb {
+    transition: none;
+    scale: none !important;
   }
 }

@@ -57,7 +57,13 @@ export interface Firework {
   seed: number
   clientId?: string
 }
-export interface RenderFrame {
+export interface SceneLighting {
+  /** Local wall time as fractional hours. Omit for the original night art. */
+  hour?: number
+  /** Still portraits are composed by the client, separately from the scene. */
+  staticPortrait?: boolean
+}
+export interface RenderFrame extends SceneLighting {
   now: number
   t: number
   year: number
@@ -78,6 +84,7 @@ export interface Stage {
     portrait: boolean,
     assets?: Record<string, string>,
     existing?: HTMLImageElement,
+    additions?: SceneLighting,
   ): Promise<void>
   resize(width: number, height: number, dpr: number): void
   render(frame: RenderFrame): void

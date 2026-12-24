@@ -13,7 +13,13 @@
 | apps/web/public/sounds/tick.mp3、bell.mp3 | Sound 生成钟表和铜钟单击音效，增益 +8、+16 dB 后转码 | 倒数与零点 |
 | apps/web/public/sounds/train.mp3、firework.mp3 | Sound 生成列车通过和礼花音效，增益 +14、+4 dB 后转码 | 场景交互与演出 |
 | 图标、字形、星轨、列车和着色器 | 本仓库用 SVG、TypeScript 与 GLSL 绘制，应用图标另导出两个 PNG 尺寸 | 随项目代码授权 |
-| lucide-vue-next | Lucide 项目，ISC 及 MIT，依赖包附许可 | 功能图标 |
+| lucide-react | Lucide 项目，ISC 及 MIT，依赖包附许可 | 功能图标 |
 | 字体 | 系统本地衬线与无衬线字体，不打包字体文件 | 取决于设备 |
 
 [美术指令与文件索引](docs/ART-PROMPTS.md)保留输入稿与输出文件的对应关系。每景双方向的 manifest 记录路径、字节和 SHA-256。运行 `node scripts/art.mjs --check` 复核，调整素材后运行 `node scripts/art.mjs`。未内置背景音乐、语音或第三方歌曲。管理员上传前需自行确认授权，访客选择的音乐仅在本机解码。
+
+## React 版新增素材
+
+- `apps/web/public/art/{winter,coast}-day{,-mobile}.webp` 基于对应的自有夜景净图，由 ImageGen 单独制作横屏与竖屏的白昼版本，采用 WebP 压缩。与其夜景来源沿用相同的公开分发核对流程。
+- `apps/web/public/portraits/` 包含 15 位角色的 45 张静态立绘和 15 张缩略图。来源、作者、非商业用途、授权不明项及生成补充见[逐项声明](apps/web/public/portraits/NOTICE.md)与[锁定来源](scripts/portraits-sources.json)。使用前须核对相应权限，项目代码许可证不适用于角色图像和商标。
+- `apps/web/src/components/liquid-glass/` 是 Bilal Abdullah Gürşen 的 [Liquid Glass](https://github.com/bilalgursen/liquid-glass/tree/38ed8b9b2792e80cc6878230f395318a9c1d4d61/src/components/liquid-glass) 所用组件和依赖的上游原文件，遵循 MIT，随应用附[许可文本](apps/web/public/LIQUID-GLASS-LICENSE.txt)。界面图标使用 lucide-react，遵循 Lucide 的 ISC 及 MIT 许可。

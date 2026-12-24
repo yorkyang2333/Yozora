@@ -1,4 +1,5 @@
 import type { Scene } from '@yozora/contracts'
+import { portraitViews, portraitUrl, portraitThumbUrls, type PortraitId } from '../portraits'
 export interface Info {
   revision: string
   scene: Scene
@@ -20,7 +21,12 @@ export async function savedPacks() {
   }
   return packs
 }
-export async function install(scene: Scene, assets: Record<string, string> = {}, sound = true) {
+export async function install(
+  scene: Scene,
+  assets: Record<string, string> = {},
+  sound = true,
+  person?: { id: PortraitId; custom: boolean },
+) {
   if (!supported()) throw Error('offline')
   const res = await fetch('/offline.json', { cache: 'no-store' })
   if (!res.ok) throw Error('manifest')
@@ -30,11 +36,17 @@ export async function install(scene: Scene, assets: Record<string, string> = {},
     scene,
     scene + '-mobile',
     'map',
-    ...(scene === 'winter' ? ['girl', 'girl-snow', 'girl-turn'] : ['girl-coast']),
+    scene + '-day',
+    scene + '-day-mobile',
+    ...(person?.custom ? [scene === 'winter' ? 'girl' : 'girl-coast'] : []),
   ]
   const urls = new Set([
     '/',
     ...files,
+    ...portraitThumbUrls,
+    ...portraitViews.map((view) => portraitUrl(person?.id ?? 'kimi', view)),
+    '/portraits/NOTICE.md',
+    '/LIQUID-GLASS-LICENSE.txt',
     '/manifest.webmanifest',
     '/icon.svg',
     '/icon-192.png',

@@ -10,7 +10,7 @@ const dir = await mkdtemp(join(tmpdir(), 'yozora-run-'))
 const server = spawn('./yozora', ['--listen', '127.0.0.1:0', '--data-dir', dir], {
   env: { ...process.env, YOZORA_BASE_URL: '' },
 })
-const output = '.local/phase-bench'
+const output = process.env.YOZORA_SHOTS || '.local/phase-bench'
 await mkdir(output, { recursive: true })
 let browser
 try {

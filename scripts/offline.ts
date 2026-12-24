@@ -13,7 +13,7 @@ export function offlineManifest(): Plugin {
         .sort()
         .map((name) => '/' + name)
       const hash = createHash('sha256').update(JSON.stringify(files))
-      for (const dir of ['art', 'sounds']) {
+      for (const dir of ['art', 'portraits', 'sounds']) {
         const folder = path.resolve('apps/web/public', dir)
         for (const file of readdirSync(folder)
           .filter((name) => !name.startsWith('.'))
