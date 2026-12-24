@@ -14,6 +14,7 @@ import (
 
 	"github.com/yorkyang2333/Yozora/server/internal/assets"
 	"github.com/yorkyang2333/Yozora/server/internal/config"
+	"github.com/yorkyang2333/Yozora/server/internal/contracts"
 	"github.com/yorkyang2333/Yozora/server/internal/store"
 )
 
@@ -213,9 +214,8 @@ func checkSnapshot(db *sql.DB, dir string) (config.Settings, error) {
 	if err != nil || s.Validate() != "" || s.Revision < 1 {
 		return s, store.ErrSnapshot
 	}
-	var owners int
-	if err = db.QueryRow("SELECT count(*) FROM admins WHERE role='owner' AND credential_hash LIKE ?", passwordFormat+"%").Scan(&owners); err != nil || owners < 1 {
-		return s, store.ErrSnapshot
+	if err := checkAccounts(db); err != nil {
+		return s, err
 	}
 	var revision int64
 	if err = db.QueryRow("SELECT revision FROM settings WHERE key='site'").Scan(&revision); err != nil || s.Revision != revision {
@@ -298,7 +298,7 @@ func previewRestore(q *request) (any, error) {
 	t := store.Token()
 	q.s.pending = &pendingRestore{dir, q.actor.Hash, store.Digest(t), time.Now().Add(3 * time.Minute).UnixMilli()}
 	keep = true
-	return object{"confirmToken": t, "revision": settings.Revision, "posts": len(snapshot["posts"]), "assets": len(snapshot["assets"]), "admins": len(snapshot["admins"])}, nil
+	return contracts.RestorePreview{ConfirmToken: t, Revision: settings.Revision, Posts: int64(len(snapshot["posts"])), Assets: int64(len(snapshot["assets"])), Admins: int64(len(snapshot["admins"]))}, nil
 }
 func (s *Server) safetyBackup() error {
 	f, err := os.CreateTemp(s.dir, ".rollback-*")
@@ -374,4 +374,33 @@ func restore(q *request) (any, error) {
 	q.setCookie(false, "", time.Unix(1, 0))
 	q.status = 204
 	return nil, nil
+}
+
+func checkAccounts(db *sql.DB) error {
+	rows, err := db.Query("SELECT username,role,credential_hash FROM admins")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	owner := false
+	for rows.Next() {
+		var name, role, hash string
+		if err := rows.Scan(&name, &role, &hash); err != nil {
+			return err
+		}
+		if salt, _ := credentialParts(hash); salt == nil || name == "" || strings.TrimSpace(name) != name || len([]rune(name)) > 32 || strings.ContainsAny(name, "\n\r\t\x00") {
+			return store.ErrSnapshot
+		}
+		switch role {
+		case "owner":
+			owner = true
+		case "director", "moderator":
+		default:
+			return store.ErrSnapshot
+		}
+	}
+	if !owner {
+		return store.ErrSnapshot
+	}
+	return rows.Err()
 }

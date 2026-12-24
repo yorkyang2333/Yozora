@@ -94,6 +94,7 @@ func run(args []string) error {
 		return err
 	}
 	defer listener.Close()
+	_, port, _ = net.SplitHostPort(listener.Addr().String())
 	app, token, err := httpapi.Open(*dataDir, base)
 	if err != nil {
 		return err
@@ -105,7 +106,7 @@ func run(args []string) error {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
-	log.Printf("Yozora listening on %s", *addr)
+	log.Printf("Yozora listening on %s", listener.Addr())
 	select {
 	case <-ctx.Done():
 		shutdown, finish := context.WithTimeout(context.Background(), 8*time.Second)

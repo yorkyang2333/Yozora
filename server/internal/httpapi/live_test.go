@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -139,5 +140,56 @@ func TestModerationAndIdempotency(t *testing.T) {
 	next := b.call("GET", "/posts?kind=wish&limit=1&cursor="+page["nextCursor"].(string), nil, 200)
 	if fmt.Sprint(page["items"]) == fmt.Sprint(next["items"]) || next["nextCursor"] != "" {
 		t.Fatal("pagination unstable")
+	}
+}
+
+func TestReconnectAndRetractedPin(t *testing.T) {
+	h := start(t, t.TempDir())
+	v, admin := h.visitor(), h.owner()
+	c := v.dial("Asia/Shanghai")
+	snap := receive(t, c, "snapshot")
+	k := store.ID()
+	input := object{"kind": "blessing", "body": "撤回测试"}
+	p := v.call("POST", "/posts", input, 201, "Idempotency-Key", k)
+	if f := receive(t, c, "post.add"); f.Payload.(map[string]any)["mine"] != true {
+		t.Fatal("author lost ownership")
+	}
+	now := store.Now()
+	admin.call("POST", "/admin/cues", object{"eventKey": snap.EventKey, "type": "pin", "payload": object{"id": p["id"]}, "executeAtMs": now, "expiresAtMs": now + 30000}, 202)
+	receive(t, c, "cue")
+	v.call("DELETE", "/posts/"+p["id"].(string), nil, 204)
+	receive(t, c, "post.remove")
+	v.call("POST", "/posts", input, 409, "Idempotency-Key", k)
+	c.CloseNow()
+	v.call("POST", "/session", object{}, 200)
+	after := receive(t, v.dial("Asia/Shanghai"), "snapshot")
+	if len(*after.Cues) != 0 || *after.Online != 1 || after.Seq != 1 {
+		t.Fatal("wrong reconnect state")
+	}
+}
+func TestConfiguredOriginAndCookies(t *testing.T) {
+	app, _, err := Open(t.TempDir(), "https://newyear.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	for _, origin := range []string{"", "null", "https://newyear.example.evil", "https://newyear.example:1234", "http://newyear.example", "https://newyear.example"} {
+		req := httptest.NewRequest("POST", "http://127.0.0.1/api/v1/session", strings.NewReader("{}"))
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Idempotency-Key", store.ID())
+		req.Header.Set("X-Forwarded-Proto", "https")
+		req.Header.Set("X-Forwarded-Host", "newyear.example")
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if origin != "https://newyear.example" {
+			if res.Code != 403 {
+				t.Fatal("unexpected origin", origin)
+			}
+			continue
+		}
+		cookies := res.Result().Cookies()
+		if res.Code != 200 || len(cookies) != 1 || !cookies[0].Secure || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteLaxMode {
+			t.Fatal("insecure session Cookie")
+		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/yorkyang2333/Yozora/server/internal/contracts"
 	"github.com/yorkyang2333/Yozora/server/internal/moderation"
 	"github.com/yorkyang2333/Yozora/server/internal/store"
 )
@@ -161,9 +162,7 @@ func createPost(q *request) (any, error) {
 	}
 	if p.State == "approved" {
 		q.status = 201
-		public := p
-		public.Mine = false
-		q.s.notify("post.add", public)
+		q.s.addPost(q.actor.ID, p)
 	} else {
 		q.status = 202
 	}
@@ -191,9 +190,7 @@ func deletePost(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if state == "approved" {
-		q.s.notify("post.remove", object{"id": id, "kind": kind})
-	}
+	q.s.removePost(id, kind, state)
 	q.status = 204
 	return nil, nil
 }
@@ -234,9 +231,9 @@ func like(q *request) (any, error) {
 		return nil, err
 	}
 	if n, _ := result.RowsAffected(); n == 1 {
-		q.s.notify("like.update", object{"id": id, "count": count})
+		q.s.hub.Global("like.update", object{"id": id, "count": count})
 	}
-	return object{"liked": liked, "count": count}, nil
+	return contracts.Like{Liked: liked, Count: int64(count)}, nil
 }
 func report(q *request) (any, error) {
 	id, err := q.published()
@@ -256,7 +253,7 @@ func report(q *request) (any, error) {
 	}
 	_, err = q.s.db.Exec("INSERT OR IGNORE INTO reports VALUES(?,?,?,?,'open')", store.ID(), id, q.actor.ID, reason)
 	q.status = 202
-	return object{"accepted": true}, err
+	return contracts.ReportReceipt{Accepted: true}, err
 }
 func queue(q *request) (any, error) {
 	rows, err := q.s.db.Query(postSelect+`,(SELECT json_group_array(reason) FROM reports WHERE post_id=p.id AND state='open') FROM posts p
@@ -332,11 +329,48 @@ func decision(q *request) (any, error) {
 	if in.Decision == "approve" {
 		if p.State == "pending" {
 			p.State = "approved"
-			q.s.notify("post.add", p)
+			q.s.addPost(owner, p)
 		}
-	} else if p.State == "approved" {
-		q.s.notify("post.remove", object{"id": id, "kind": p.Kind})
+	} else {
+		q.s.removePost(id, p.Kind, p.State)
+		if in.Decision == "mute" {
+			q.s.hub.Mute(owner)
+		}
 	}
 	q.status = 204
 	return nil, nil
+}
+
+func (s *Server) addPost(actor string, p post) {
+	public, mine := p, p
+	public.Mine = false
+	mine.Mine = true
+	s.hub.Post(actor, public, mine)
+}
+func (s *Server) removePost(id, kind, state string) {
+	// Keep a tombstone until the retry window closes. A retry must neither
+	// resurrect the text in memory nor create a second copy in the database.
+	for key, c := range s.cache {
+		if p, ok := c.result.(post); ok && p.ID == id {
+			c.result = nil
+			c.status = 0
+			s.cache[key] = c
+		}
+	}
+	if state == "approved" {
+		s.hub.RemovePost(id, kind)
+	}
+}
+func (s *Server) expirePosts(ms int64) {
+	rows, err := s.db.Query("DELETE FROM posts WHERE expires_at<=? RETURNING id,kind,state", ms)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, kind, state string
+		if rows.Scan(&id, &kind, &state) == nil {
+			s.removePost(id, kind, state)
+		}
+	}
 }

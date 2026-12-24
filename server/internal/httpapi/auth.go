@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/yorkyang2333/Yozora/server/internal/contracts"
 	"github.com/yorkyang2333/Yozora/server/internal/store"
 	"golang.org/x/crypto/argon2"
 )
@@ -74,7 +75,7 @@ func visitor(q *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return object{"csrf": a.CSRF, "expiresAt": a.Expires, "alias": alias(a.ID)}, nil
+	return contracts.VisitorSession{CSRF: a.CSRF, ExpiresAt: a.Expires, Alias: alias(a.ID)}, nil
 }
 func alias(actor string) string {
 	n := (int(actor[0])*256+int(actor[1]))%900 + 100
@@ -104,17 +105,24 @@ func passwordHash(password string) string {
 	hash := argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32)
 	return passwordFormat + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(hash)
 }
-func verify(hash, password string) bool {
+func credentialParts(hash string) (salt, digest []byte) {
 	if !strings.HasPrefix(hash, passwordFormat) {
-		return false
+		return nil, nil
 	}
 	saltText, digestText, ok := strings.Cut(strings.TrimPrefix(hash, passwordFormat), "$")
 	if !ok {
-		return false
+		return nil, nil
 	}
 	salt, e1 := base64.RawStdEncoding.DecodeString(saltText)
 	digest, e2 := base64.RawStdEncoding.DecodeString(digestText)
 	if e1 != nil || e2 != nil || len(salt) != 16 || len(digest) != 32 {
+		return nil, nil
+	}
+	return salt, digest
+}
+func verify(hash, password string) bool {
+	salt, digest := credentialParts(hash)
+	if salt == nil {
 		return false
 	}
 	return subtle.ConstantTimeCompare(argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32), digest) == 1

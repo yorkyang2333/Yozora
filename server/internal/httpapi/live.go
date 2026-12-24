@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/yorkyang2333/Yozora/server/internal/config"
+	"github.com/yorkyang2333/Yozora/server/internal/contracts"
 	"github.com/yorkyang2333/Yozora/server/internal/realtime"
 	"github.com/yorkyang2333/Yozora/server/internal/store"
 )
@@ -18,13 +19,17 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	q := request{Request: r, s: s, w: w}
 	s.gate.RLock()
 	actor, err := q.auth(false)
+	var muted bool
+	if err == nil {
+		err = s.db.QueryRow("SELECT EXISTS(SELECT 1 FROM muted WHERE actor_id=?)", actor.ID).Scan(&muted)
+	}
 	epoch := s.hub.Epoch()
 	s.gate.RUnlock()
 	if err != nil {
 		reject(w, err)
 		return
 	}
-	s.hub.Serve(w, r, actor.ID, epoch, actor.Expires)
+	s.hub.Serve(w, r, actor.ID, epoch, actor.Expires, muted)
 }
 func sendCue(q *request) (any, error) {
 	var c struct {
@@ -85,6 +90,7 @@ func sendCue(q *request) (any, error) {
 		if err := q.s.db.QueryRow(postSelect+" FROM posts p WHERE p.id=? AND state='approved' AND expires_at>?", "", "", p.ID, now).Scan(item.fields()...); err != nil {
 			return nil, err
 		}
+		cue.PostID = item.ID
 		cue.Payload = item
 	default:
 		return nil, bad
@@ -94,5 +100,5 @@ func sendCue(q *request) (any, error) {
 		return nil, limited
 	}
 	q.status = 202
-	return object{"cueId": id}, nil
+	return contracts.CueReceipt{CueID: id}, nil
 }
