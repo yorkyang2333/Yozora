@@ -23,6 +23,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/yorkyang2333/Yozora/server/internal/config"
+	"github.com/yorkyang2333/Yozora/server/internal/realtime"
 	"github.com/yorkyang2333/Yozora/server/internal/store"
 )
 
@@ -42,7 +43,7 @@ type Server struct {
 	salt      string
 	stop      chan struct{}
 	done      chan struct{}
-	online    func() int
+	hub       *realtime.Hub
 	notify    func(string, any)
 }
 type request struct {
@@ -104,8 +105,11 @@ func Open(dir, base string) (*Server, string, error) {
 		db.Close()
 		return nil, "", err
 	}
-	s := &Server{dir: dir, base: base, db: db, cache: make(map[string]cached), rates: make(map[string]rate), salt: store.Token(), stop: make(chan struct{}), done: make(chan struct{}), online: func() int { return 0 }, notify: func(string, any) {}}
+	s := &Server{dir: dir, base: base, db: db, cache: make(map[string]cached), rates: make(map[string]rate), salt: store.Token(), stop: make(chan struct{}), done: make(chan struct{})}
 	s.site.Store(&settings)
+	s.hub = realtime.New(func() config.Settings { return *s.site.Load() })
+	s.notify = s.hub.Global
+	go s.hub.Run(s.stop)
 	r := chi.NewRouter()
 	r.Use(headers)
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, object{"ok": true}) })
@@ -211,6 +215,17 @@ func (s *Server) routes(r chi.Router) {
 		}{s.site.Load().Public(), []string{"winter", "coast"}, "/api/v1/show", s.base})
 	})
 	r.Get("/show", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, s.site.Load().Script) })
+	r.Get("/ws", s.live)
+	r.Post("/admin/cues", s.handle("owner director", sendCue))
+	r.Get("/posts", s.handle("open", posts))
+	r.Post("/posts", s.handle("visitor", createPost))
+	r.Delete("/posts/{id}", s.handle("author", deletePost))
+	r.Put("/posts/{id}/like", s.handle("visitor", like))
+	r.Delete("/posts/{id}/like", s.handle("visitor", like))
+	r.Post("/posts/{id}/reports", s.handle("visitor", report))
+	r.Get("/admin/queue", s.handle("owner moderator", queue))
+	r.Get("/admin/posts", s.handle("admin", posts))
+	r.Post("/admin/posts/{id}/decision", s.handle("owner moderator", decision))
 	r.Post("/session", s.handle("open", visitor))
 	r.Get("/admin/session", s.handle("open", adminSession))
 	r.Post("/admin/setup", s.handle("open", adminLogin))
@@ -304,12 +319,15 @@ func (s *Server) handle(role string, fn endpoint) http.HandlerFunc {
 			return
 		}
 		if role != "open" {
-			actor, err := q.auth(role != "visitor")
+			actor, err := q.auth(role != "visitor" && role != "author")
+			if role == "author" && (err != nil || actor.CSRF != r.Header.Get("X-CSRF-Token")) {
+				actor, err = q.auth(true)
+			}
 			if err != nil {
 				reject(w, err)
 				return
 			}
-			if role != "visitor" && role != "admin" && !strings.Contains(" "+role+" ", " "+actor.Role+" ") {
+			if role != "author" && role != "visitor" && role != "admin" && !strings.Contains(" "+role+" ", " "+actor.Role+" ") {
 				reject(w, forbidden)
 				return
 			}
