@@ -66,6 +66,8 @@ export function createClock({
     desired = offset
   let target = Infinity,
     nextThreshold = -1
+  let lastServerInstant = -Infinity
+  let interrupted = 0
   let running = false,
     disposed = false
   let job: Promise<void> | undefined,
@@ -95,7 +97,11 @@ export function createClock({
       const step = delta * 0.01 // at most 10 ms correction each second
       offset += Math.max(-step, Math.min(step, desired - offset))
     }
-    const instant = m + offset
+    // Initial calibration can replace an incorrect device clock. Subsequent backward
+    // corrections re-anchor the mapping immediately but hold the last displayed instant
+    // until the corrected mapping catches up, so the final countdown cannot rewind.
+    const instant = state.lastSync ? Math.max(lastServerInstant, m + offset) : m + offset
+    if (state.lastSync) lastServerInstant = instant
     if (
       running &&
       nextThreshold >= 0 &&
@@ -113,8 +119,9 @@ export function createClock({
     nextThreshold = thresholds.findIndex((t) => target - t > mono() + offset)
   }
   async function sampleBatch() {
+    const epoch = interrupted
     const samples: Sample[] = []
-    for (let i = 0; i < 7 && !disposed; i++) {
+    for (let i = 0; i < 7 && !disposed && epoch === interrupted; i++) {
       const controller = new AbortController()
       cancel = controller
       const timer = setTimeout(() => controller.abort(), TIMEOUT)
@@ -132,7 +139,7 @@ export function createClock({
         clearTimeout(timer)
       }
     }
-    if (disposed) return
+    if (disposed || epoch !== interrupted) return
     const result = estimate(samples)
     if (!result) {
       state = { ...state, source: state.lastSync ? 'holdover' : 'device', uncertain: true }
@@ -172,6 +179,7 @@ export function createClock({
   }
   function onWake() {
     if (typeof document !== 'undefined' && document.hidden) {
+      interrupted++
       cancel?.abort()
       return
     }
@@ -182,9 +190,11 @@ export function createClock({
       anchor = mono()
       wallAnchor = wall()
     }
-    void sync()
+    if (job && cancel?.signal.aborted) void job.then(() => sync())
+    else void sync()
   }
   function onOffline() {
+    interrupted++
     state = { ...state, source: state.lastSync ? 'holdover' : 'device', uncertain: true }
     cancel?.abort()
   }
