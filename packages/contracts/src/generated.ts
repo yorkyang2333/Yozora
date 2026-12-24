@@ -154,6 +154,8 @@ export type Asset = {
 
 export type AssetList = {
   items: Array<Asset>
+  assetRev: number
+  history: Array<number>
 }
 
 export type AssetInput = {
@@ -164,6 +166,8 @@ export type AssetInput = {
 export type Release = {
   id?: string
   kind?: AssetKind
+  manifest?: AssetManifest
+  rollbackTo?: number
 }
 
 export type Firework = {
@@ -290,6 +294,18 @@ export type FeaturesPatch = {
   interaction?: boolean
   wishes?: boolean
   fireworks?: boolean
+}
+
+export type ManifestItem = {
+  id: string
+  kind: AssetKind
+  sha256: string
+  dependsOn?: Array<string>
+}
+
+export type AssetManifest = {
+  baseAssetRev?: number
+  items: Array<ManifestItem>
 }
 
 export type Hello = {

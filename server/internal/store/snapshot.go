@@ -66,7 +66,7 @@ func Export(db *sql.DB, siteOnly bool) (Snapshot, error) {
 	return out, err
 }
 func Restore(db *sql.DB, data Snapshot, actor string, siteOnly bool) error {
-	if len(data) != len(tables) || len(data["settings"]) != 1 || len(data["admins"]) == 0 {
+	if len(data) != len(tables) || len(data["settings"]) < 1 || len(data["admins"]) == 0 {
 		return ErrSnapshot
 	}
 	return Transaction(db, func(tx *sql.Tx) error {

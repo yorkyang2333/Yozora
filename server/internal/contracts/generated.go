@@ -156,7 +156,9 @@ type Asset struct {
 }
 
 type AssetList struct {
-	Items []Asset `json:"items"`
+	Items    []Asset `json:"items"`
+	AssetRev int64   `json:"assetRev"`
+	History  []int64 `json:"history"`
 }
 
 type AssetInput struct {
@@ -165,8 +167,10 @@ type AssetInput struct {
 }
 
 type Release struct {
-	ID   *string    `json:"id,omitempty"`
-	Kind *AssetKind `json:"kind,omitempty"`
+	ID         *string        `json:"id,omitempty"`
+	Kind       *AssetKind     `json:"kind,omitempty"`
+	Manifest   *AssetManifest `json:"manifest,omitempty"`
+	RollbackTo *int64         `json:"rollbackTo,omitempty"`
 }
 
 type Firework struct {
@@ -293,6 +297,18 @@ type FeaturesPatch struct {
 	Interaction *bool `json:"interaction,omitempty"`
 	Wishes      *bool `json:"wishes,omitempty"`
 	Fireworks   *bool `json:"fireworks,omitempty"`
+}
+
+type ManifestItem struct {
+	ID        string    `json:"id"`
+	Kind      AssetKind `json:"kind"`
+	Sha256    string    `json:"sha256"`
+	DependsOn []string  `json:"dependsOn,omitempty"`
+}
+
+type AssetManifest struct {
+	BaseAssetRev *int64         `json:"baseAssetRev,omitempty"`
+	Items        []ManifestItem `json:"items"`
 }
 
 type Hello struct {
