@@ -43,6 +43,7 @@ type Server struct {
 	salt      string
 	stop      chan struct{}
 	done      chan struct{}
+	pending   *pendingRestore
 	hub       *realtime.Hub
 	notify    func(string, any)
 }
@@ -115,6 +116,7 @@ func Open(dir, base string) (*Server, string, error) {
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, object{"ok": true}) })
 	r.Get("/readyz", s.ready)
 	r.Route("/api/v1", s.routes)
+	r.Get("/uploads/{file}", s.serveAsset)
 	r.Get("/*", serveWeb)
 	s.Handler = r
 	go s.clean()
@@ -125,6 +127,7 @@ func (s *Server) Close() error {
 	<-s.done
 	s.gate.Lock()
 	defer s.gate.Unlock()
+	s.discardRestore()
 	return s.db.Close()
 }
 func (s *Server) clean() {
@@ -138,6 +141,9 @@ func (s *Server) clean() {
 		case t := <-ticker.C:
 			s.gate.RLock()
 			s.writes.Lock()
+			if s.pending != nil && s.pending.until <= t.UnixMilli() {
+				s.discardRestore()
+			}
 			for k, v := range s.cache {
 				if v.until <= t.UnixMilli() {
 					delete(s.cache, k)
@@ -233,6 +239,11 @@ func (s *Server) routes(r chi.Router) {
 	r.Post("/admin/logout", s.handle("admin", logout))
 	r.Get("/admin/settings", s.handle("admin", getSettings))
 	r.Patch("/admin/settings", s.handle("owner director", patchSettings))
+	r.Post("/admin/backups", s.handle("owner", backup))
+	r.Post("/admin/restore", s.handle("owner", restore))
+	r.Get("/admin/assets", s.handle("owner director", listAssets))
+	r.Post("/admin/assets", s.handle("owner director", uploadAsset))
+	r.Post("/admin/releases", s.handle("owner", release))
 	r.Get("/admin/users", s.handle("owner", listUsers))
 	r.Post("/admin/users", s.handle("owner", addUser))
 }
