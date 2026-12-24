@@ -1,0 +1,18 @@
+services:
+  yozora:
+    build: .
+    image: yozora:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${YOZORA_PORT:-8080}:8080"
+    volumes:
+      - yozora-data:/data
+    environment:
+      TZ: Asia/Shanghai
+      YOZORA_BASE_URL: "${YOZORA_BASE_URL:-}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+volumes:
+  yozora-data:
