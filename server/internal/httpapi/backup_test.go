@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"io"
 	"mime/multipart"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,5 +132,55 @@ func TestArchiveRejectsTraversal(t *testing.T) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 0 {
 		t.Fatal("invalid archive wrote files")
+	}
+}
+
+func TestEphemeralVisitors(t *testing.T) {
+	dir := t.TempDir()
+	open := func() *harness {
+		s, token, err := OpenWithMode(dir, "", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := &harness{t, s, httptest.NewServer(s), token}
+		t.Cleanup(func() {
+			if h.web != nil {
+				h.close()
+			}
+		})
+		return h
+	}
+	h := open()
+	owner, v := h.owner(), h.visitor()
+	v.call("POST", "/posts", object{"kind": "wish", "body": "memory-only-wish"}, 201)
+	if v.call("GET", "/posts?kind=wish", nil, 200)["total"] != float64(1) {
+		t.Fatal("in-memory post unavailable")
+	}
+	var count int
+	if err := h.s.db.QueryRow("SELECT (SELECT count(*) FROM posts)+(SELECT count(*) FROM sessions WHERE admin=0)").Scan(&count); err != nil || count != 0 {
+		t.Fatal("guest records persisted")
+	}
+	res := owner.raw("POST", "/admin/backups", "application/json", []byte("{}"), 200)
+	data, err := io.ReadAll(res.Body)
+	res.Body.Close()
+	if err != nil || bytes.Contains(data, []byte("memory-only-wish")) {
+		t.Fatal("visitor leaked into backup")
+	}
+	report := owner.upload("/admin/restore", "dryRun", "true", data, 200)
+	if report["posts"] != float64(0) {
+		t.Fatal("unexpected archived posts")
+	}
+	owner.call("POST", "/admin/restore", object{"confirmToken": report["confirmToken"]}, 204)
+	v.call("POST", "/posts", object{"kind": "wish", "body": "old session"}, 401)
+	h.visitor().call("POST", "/posts", object{"kind": "wish", "body": "until restart"}, 201)
+	h.close()
+	next := open()
+	if next.token != "" {
+		t.Fatal("lost owner")
+	}
+	b := next.browser()
+	b.call("POST", "/admin/login", object{"password": "test only secret"}, 200)
+	if b.call("GET", "/posts?kind=wish", nil, 200)["total"] != float64(0) {
+		t.Fatal("post survived restart")
 	}
 }

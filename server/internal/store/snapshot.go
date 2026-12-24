@@ -16,10 +16,24 @@ type Snapshot map[string][][]any
 
 var ErrSnapshot = errors.New("invalid snapshot")
 
-func Export(db *sql.DB) (Snapshot, error) {
+var guestTables = []string{"posts", "reports", "likes", "muted"}
+
+func (data Snapshot) ContainsGuests() bool {
+	for _, table := range guestTables {
+		if len(data[table]) > 0 {
+			return true
+		}
+	}
+	return false
+}
+func Export(db *sql.DB, siteOnly bool) (Snapshot, error) {
 	out := Snapshot{}
 	err := Transaction(db, func(tx *sql.Tx) error {
 		for _, table := range tables {
+			if siteOnly && slices.Contains(guestTables, table) {
+				out[table] = [][]any{}
+				continue
+			}
 			rows, err := tx.Query("SELECT * FROM " + table + " ORDER BY rowid")
 			if err != nil {
 				return err
@@ -51,17 +65,23 @@ func Export(db *sql.DB) (Snapshot, error) {
 	})
 	return out, err
 }
-func Restore(db *sql.DB, data Snapshot, actor string) error {
+func Restore(db *sql.DB, data Snapshot, actor string, siteOnly bool) error {
 	if len(data) != len(tables) || len(data["settings"]) != 1 || len(data["admins"]) == 0 {
 		return ErrSnapshot
 	}
 	return Transaction(db, func(tx *sql.Tx) error {
 		for _, table := range append(slices.Clone(tables), "sessions", "setup") {
+			if siteOnly && slices.Contains(guestTables, table) {
+				continue
+			}
 			if _, err := tx.Exec("DELETE FROM " + table); err != nil {
 				return err
 			}
 		}
 		for _, table := range tables {
+			if siteOnly && slices.Contains(guestTables, table) {
+				continue
+			}
 			rows, ok := data[table]
 			if !ok || rows == nil {
 				return ErrSnapshot

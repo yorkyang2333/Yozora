@@ -31,6 +31,12 @@ func cookieName(admin bool) string {
 func (q *request) setCookie(admin bool, t string, expiry time.Time) {
 	http.SetCookie(q.w, &http.Cookie{Name: cookieName(admin), Value: t, Path: "/", Expires: expiry, HttpOnly: true, Secure: q.TLS != nil || strings.HasPrefix(q.s.base, "https://"), SameSite: http.SameSiteLaxMode})
 }
+func (s *Server) sessions(admin bool) *sql.DB {
+	if admin {
+		return s.db
+	}
+	return s.visitors
+}
 func (q *request) auth(admin bool) (session, error) {
 	var a session
 	c, err := q.Cookie(cookieName(admin))
@@ -39,7 +45,7 @@ func (q *request) auth(admin bool) (session, error) {
 	}
 	a.Hash = store.Digest(c.Value)
 	a.CSRF = store.Digest("csrf:" + c.Value)
-	err = q.s.db.QueryRow(`SELECT s.actor_id,s.expires_at,COALESCE(a.role,''),COALESCE(a.username,'') FROM sessions s LEFT JOIN admins a ON s.actor_id=a.id AND s.admin=1 WHERE s.id_hash=? AND s.admin=? AND s.expires_at>?`, a.Hash, admin, store.Now()).Scan(&a.ID, &a.Expires, &a.Role, &a.Username)
+	err = q.s.sessions(admin).QueryRow(`SELECT s.actor_id,s.expires_at,COALESCE(a.role,''),COALESCE(a.username,'') FROM sessions s LEFT JOIN admins a ON s.actor_id=a.id AND s.admin=1 WHERE s.id_hash=? AND s.admin=? AND s.expires_at>?`, a.Hash, admin, store.Now()).Scan(&a.ID, &a.Expires, &a.Role, &a.Username)
 	if errors.Is(err, sql.ErrNoRows) || admin && a.Role == "" {
 		return a, unauthorized
 	}
@@ -52,7 +58,7 @@ func (q *request) issue(actor string, admin bool) error {
 	}
 	t := store.Token()
 	expiry := time.Now().Add(ttl)
-	_, err := q.s.db.Exec("INSERT INTO sessions VALUES(?,?,?,?)", store.Digest(t), actor, expiry.UnixMilli(), admin)
+	_, err := q.s.sessions(admin).Exec("INSERT INTO sessions VALUES(?,?,?,?)", store.Digest(t), actor, expiry.UnixMilli(), admin)
 	if err != nil {
 		return err
 	}

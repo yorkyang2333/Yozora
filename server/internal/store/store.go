@@ -46,7 +46,13 @@ func Open(dir string) (*sql.DB, error) {
 		return nil, err
 	}
 	u := url.URL{Scheme: "file", Path: path}
-	db, err := sql.Open("sqlite", u.String()+"?_pragma=busy_timeout(3000)&_pragma=foreign_keys(1)&_pragma=trusted_schema(0)&_pragma=journal_mode(WAL)&_pragma=secure_delete(1)&_txlock=immediate")
+	return openSQLite(u.String() + "?_pragma=journal_mode(WAL)")
+}
+func Volatile() (*sql.DB, error) {
+	return openSQLite(":memory:?_pragma=temp_store(MEMORY)")
+}
+func openSQLite(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", dsn+"&_pragma=busy_timeout(3000)&_pragma=foreign_keys(1)&_pragma=trusted_schema(0)&_pragma=secure_delete(1)&_txlock=immediate")
 	if err != nil {
 		return nil, err
 	}

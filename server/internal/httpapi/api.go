@@ -34,18 +34,18 @@ var web embed.FS
 type object = map[string]any
 type Server struct {
 	http.Handler
-	dir, base string
-	db        *sql.DB
-	site      atomic.Pointer[config.Settings]
-	gate      sync.RWMutex
-	writes    sync.Mutex
-	cache     map[string]cached
-	rates     map[string]rate
-	salt      string
-	stop      chan struct{}
-	done      chan struct{}
-	pending   *pendingRestore
-	hub       *realtime.Hub
+	dir, base    string
+	db, visitors *sql.DB
+	site         atomic.Pointer[config.Settings]
+	gate         sync.RWMutex
+	writes       sync.Mutex
+	cache        map[string]cached
+	rates        map[string]rate
+	salt         string
+	stop         chan struct{}
+	done         chan struct{}
+	pending      *pendingRestore
+	hub          *realtime.Hub
 }
 type request struct {
 	*http.Request
@@ -84,7 +84,8 @@ type rate struct {
 	until int64
 }
 
-func Open(dir, base string) (*Server, string, error) {
+func Open(dir, base string) (*Server, string, error) { return OpenWithMode(dir, base, false) }
+func OpenWithMode(dir, base string, ephemeral bool) (*Server, string, error) {
 	base = strings.TrimSuffix(base, "/")
 	if base != "" {
 		u, err := url.Parse(base)
@@ -107,6 +108,14 @@ func Open(dir, base string) (*Server, string, error) {
 		return nil, "", err
 	}
 	s := &Server{dir: dir, base: base, db: db, cache: make(map[string]cached), rates: make(map[string]rate), salt: store.Token(), stop: make(chan struct{}), done: make(chan struct{})}
+	s.visitors = db
+	if ephemeral {
+		s.visitors, err = store.Volatile()
+		if err != nil {
+			db.Close()
+			return nil, "", err
+		}
+	}
 	s.site.Store(&settings)
 	s.hub = realtime.New(func() config.Settings { return *s.site.Load() })
 
@@ -128,6 +137,9 @@ func (s *Server) Close() error {
 	s.gate.Lock()
 	defer s.gate.Unlock()
 	s.discardRestore()
+	if s.visitors != s.db {
+		defer s.visitors.Close()
+	}
 	return s.db.Close()
 }
 func (s *Server) clean() {
@@ -155,6 +167,9 @@ func (s *Server) clean() {
 				}
 			}
 			_, _ = s.db.Exec("DELETE FROM sessions WHERE expires_at<=?", t.UnixMilli())
+			if s.visitors != s.db {
+				_, _ = s.visitors.Exec("DELETE FROM sessions WHERE expires_at<=?", t.UnixMilli())
+			}
 			s.expirePosts(t.UnixMilli())
 			s.writes.Unlock()
 			s.gate.RUnlock()

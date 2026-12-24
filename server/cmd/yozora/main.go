@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -95,7 +96,11 @@ func run(args []string) error {
 	}
 	defer listener.Close()
 	_, port, _ = net.SplitHostPort(listener.Addr().String())
-	app, token, err := httpapi.Open(*dataDir, base)
+	ephemeral, err := strconv.ParseBool(env("YOZORA_EPHEMERAL_VISITORS", "false"))
+	if err != nil {
+		return errors.New("invalid YOZORA_EPHEMERAL_VISITORS")
+	}
+	app, token, err := httpapi.OpenWithMode(*dataDir, base, ephemeral)
 	if err != nil {
 		return err
 	}
