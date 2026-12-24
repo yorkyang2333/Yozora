@@ -1,0 +1,1 @@
+The frontend is built into dist by pnpm build:web. This marker allows go test before the first frontend build.
