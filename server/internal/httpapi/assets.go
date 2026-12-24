@@ -22,6 +22,13 @@ type asset struct {
 }
 
 func listAssets(q *request) (any, error) {
+	q.s.writes.Lock()
+	defer q.s.writes.Unlock()
+	current := q.s.site.Load().AssetRev
+	history, err := historyRevisions(q.s.db, current)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := q.s.db.Query("SELECT id,kind,digest,path,state,size FROM assets ORDER BY rowid DESC")
 	if err != nil {
 		return nil, err
@@ -36,7 +43,7 @@ func listAssets(q *request) (any, error) {
 		a.URL = "/uploads/" + a.URL
 		items = append(items, a)
 	}
-	return object{"items": items}, rows.Err()
+	return object{"items": items, "assetRev": current, "history": history}, rows.Err()
 }
 func (q *request) file(limit int64) ([]byte, error) {
 	if err := q.ParseMultipartForm(limit); err != nil {
@@ -85,62 +92,6 @@ func uploadAsset(q *request) (any, error) {
 	})
 	q.status = 201
 	return a, err
-}
-func release(q *request) (any, error) {
-	var in struct{ ID, Kind string }
-	if err := q.decode(&in); err != nil {
-		return nil, err
-	}
-	s := *q.s.site.Load()
-	if frozen(s) {
-		return nil, conflict
-	}
-	var name string
-	if in.ID != "" {
-		if err := q.s.db.QueryRow("SELECT kind,path FROM assets WHERE id=?", in.ID).Scan(&in.Kind, &name); err != nil {
-			return nil, err
-		}
-		data, err := assets.Read(q.s.dir, name)
-		if err != nil {
-			return nil, invalid("asset")
-		}
-		if v, err := assets.Inspect(in.Kind, data); err != nil || v != name {
-			return nil, invalid("asset")
-		}
-	} else if !assets.ValidKind(in.Kind) {
-		return nil, invalid("asset")
-	}
-	next := s
-	next.Revision++
-	next.AssetRev++
-	next.Assets = map[string]string{}
-	for k, v := range s.Assets {
-		next.Assets[k] = v
-	}
-	if in.ID != "" {
-		next.Assets[in.Kind] = "/uploads/" + name
-	} else {
-		delete(next.Assets, in.Kind)
-	}
-	err := store.Transaction(q.s.db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("UPDATE assets SET state='archived' WHERE kind=? AND state='active'", in.Kind); err != nil {
-			return err
-		}
-		if in.ID != "" {
-			if _, err := tx.Exec("UPDATE assets SET state='active' WHERE id=?", in.ID); err != nil {
-				return err
-			}
-		}
-		if err := store.Write(tx, next); err != nil {
-			return err
-		}
-		return store.Audit(tx, q.actor.ID, "asset.release", in.Kind+" "+in.ID)
-	})
-	if err != nil {
-		return nil, err
-	}
-	q.publish(next)
-	return next, nil
 }
 func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "file")

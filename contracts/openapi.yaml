@@ -810,8 +810,12 @@
       },
       "AssetList": {
         "type": "object",
-        "properties": {"items":{"type":"array","items":{"$ref":"#/components/schemas/Asset"}}},
-        "required": ["items"],
+        "properties": {
+          "items": {"type":"array","items":{"$ref":"#/components/schemas/Asset"}},
+          "assetRev": {"type":"integer","format":"int64","minimum":1},
+          "history": {"type":"array","items":{"type":"integer","format":"int64","minimum":1}}
+        },
+        "required": ["items","assetRev","history"],
         "additionalProperties": false
       },
       "AssetInput": {
@@ -822,7 +826,12 @@
       },
       "Release": {
         "type": "object",
-        "properties": {"id":{"type":"string"},"kind":{"$ref":"#/components/schemas/AssetKind"}},
+        "properties": {
+          "id": {"type":"string"},
+          "kind": {"$ref":"#/components/schemas/AssetKind"},
+          "manifest": {"$ref":"#/components/schemas/AssetManifest"},
+          "rollbackTo": {"type":"integer","format":"int64","minimum":1}
+        },
         "required": [],
         "additionalProperties": false,
         "minProperties": 1,
@@ -996,6 +1005,26 @@
         "type": "object",
         "properties": {"interaction":{"type":"boolean"},"wishes":{"type":"boolean"},"fireworks":{"type":"boolean"}},
         "required": [],
+        "additionalProperties": false
+      },
+      "ManifestItem": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":64},
+          "kind": {"$ref":"#/components/schemas/AssetKind"},
+          "sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "dependsOn": {"type":"array","items":{"type":"string","minLength":1,"maxLength":64},"uniqueItems":true,"maxItems":6}
+        },
+        "required": ["id","kind","sha256"],
+        "additionalProperties": false
+      },
+      "AssetManifest": {
+        "type": "object",
+        "properties": {
+          "baseAssetRev": {"type":"integer","format":"int64","minimum":1},
+          "items": {"type":"array","items":{"$ref":"#/components/schemas/ManifestItem"},"minItems":1,"maxItems":7}
+        },
+        "required": ["items"],
         "additionalProperties": false
       }
     },

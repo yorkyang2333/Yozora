@@ -258,7 +258,10 @@ func checkSnapshot(db *sql.DB, dir string) (config.Settings, error) {
 	if active != len(s.Assets) {
 		return s, store.ErrSnapshot
 	}
-	return s, rows.Err()
+	if err := rows.Err(); err != nil {
+		return s, err
+	}
+	return s, validateHistory(db, s.AssetRev)
 }
 func previewRestore(q *request) (any, error) {
 	data, err := q.file(maxArchive)
