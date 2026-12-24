@@ -1,5 +1,5 @@
 import type { Backend, Layers } from '../backend'
-import { turnAt } from '../backend'
+import { turnAt, catchingSnow } from '../backend'
 import type { Lights } from '../fx/lights'
 import { stride } from '../fx/lights'
 import type { Pose, Shot } from '../scenes/layout'
@@ -214,7 +214,7 @@ export class GLBackend implements Backend {
       paint(l.coaches[+head], car, 0, head)
     })
     if (girl && art.girl) {
-      const current = turnAt(s) && l.turn ? l.turn : art.girl
+      const current = turnAt(s) && l.turn ? l.turn : catchingSnow(s) && l.catching ? l.catching : art.girl
       paint(current, girl, art.portrait ? 2 : 1)
     }
     if (l.dust) paint(l.dust.image, { ...l.dust, angle: 0 }, 3)
@@ -229,6 +229,7 @@ export class GLBackend implements Backend {
         img !== s.art?.image &&
         img !== s.art?.girl &&
         img !== l.turn &&
+        img !== l.catching &&
         img !== l.chart &&
         img !== l.dust?.image &&
         img !== l.skybox &&

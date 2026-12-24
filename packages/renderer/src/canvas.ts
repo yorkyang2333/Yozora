@@ -1,5 +1,5 @@
 import type { Backend, Layers } from './backend'
-import { turnAt } from './backend'
+import { turnAt, catchingSnow } from './backend'
 import type { Lights } from './fx/lights'
 import { stride } from './fx/lights'
 import { clamp } from './math'
@@ -154,7 +154,7 @@ export class CanvasBackend implements Backend {
     lights(c, l.sky)
     if (girl && art?.girl) {
       c.globalAlpha = girl.alpha
-      const frame = turnAt(s) && l.turn ? l.turn : art.girl
+      const frame = turnAt(s) && l.turn ? l.turn : catchingSnow(s) && l.catching ? l.catching : art.girl
       c.drawImage(
         art.portrait ? this.portrait(frame) : frame,
         girl.x,

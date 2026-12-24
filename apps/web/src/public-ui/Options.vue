@@ -30,7 +30,7 @@ const zones = Array.from(
     'Asia/Tokyo',
     'UTC',
     Intl.DateTimeFormat().resolvedOptions().timeZone,
-    ...Intl.supportedValuesOf('timeZone'),
+    ...(Intl.supportedValuesOf?.('timeZone') ?? ['Europe/London', 'America/New_York', 'Asia/Hong_Kong']),
   ]),
 )
 const hasWake = 'wakeLock' in navigator

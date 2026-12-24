@@ -180,6 +180,37 @@ const messages = {
   trajectory: ['轨迹', '軌跡', 'Path', '軌道'],
   left: ['向左', '向左', 'Left', '左へ'],
   right: ['向右', '向右', 'Right', '右へ'],
+  hear: ['点击开启声音', '點擊開啟聲音', 'Tap for sound', 'タップで音をオン'],
+  snowTouch: [
+    '接住了。今年的最后一片雪，送给你。',
+    '接住了。今年的最後一片雪，送給你。',
+    'Caught one. The last snowflake of the year is yours.',
+    'つかまえた。今年最後の雪を、君に。',
+  ],
+  rainy: [
+    '听，屋檐也在数着时间。',
+    '聽，屋簷也在數著時間。',
+    'Listen. The rain is counting with us.',
+    'ほら、雨も一緒に数えてる。',
+  ],
+  waves: [
+    '下一班车来之前，再听一会儿海吧。',
+    '下一班車來之前，再聽一會兒海吧。',
+    'Let’s listen to the waves until the next train.',
+    '次の電車まで、波の音を聴こう。',
+  ],
+  night: [
+    '夜深了，陪你再看一会儿星星。',
+    '夜深了，陪你再看一會兒星星。',
+    'It’s late. Let’s watch a few more stars.',
+    'もう遅いね。あと少しだけ星を見よう。',
+  ],
+  morning: [
+    '天亮以前，许个愿吧。',
+    '天亮以前，許個願吧。',
+    'Make a wish before daybreak.',
+    '夜が明ける前に願いごとを。',
+  ],
   history: ['祝福列表', '祝福清單', 'Greetings', 'メッセージ一覧'],
 }
 export type Key = keyof typeof messages

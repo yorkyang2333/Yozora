@@ -30,7 +30,7 @@ export async function install(scene: Scene, assets: Record<string, string> = {},
     scene,
     scene + '-mobile',
     'map',
-    ...(scene === 'winter' ? ['girl', 'girl-turn'] : ['girl-coast']),
+    ...(scene === 'winter' ? ['girl', 'girl-snow', 'girl-turn'] : ['girl-coast']),
   ]
   const urls = new Set([
     '/',

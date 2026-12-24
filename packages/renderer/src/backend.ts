@@ -12,6 +12,7 @@ export interface Layers {
   tier: Tier
   chart?: HTMLImageElement
   turn?: HTMLImageElement
+  catching?: HTMLImageElement
   skybox?: HTMLCanvasElement
   dust?: { image: HTMLCanvasElement; x: number; y: number; w: number; h: number; alpha: number }
 }
@@ -21,5 +22,25 @@ export interface Backend {
 }
 
 export function turnAt(s: Shot) {
-  return s.art?.scene === 'winter' && !s.f.reduced && s.f.t >= 20000 && s.f.t < 30000
+  return (
+    s.art?.scene === 'winter' &&
+    !s.art.girl?.src.includes('/uploads/') &&
+    !s.f.reduced &&
+    s.f.t >= 20000 &&
+    s.f.t < 30000
+  )
+}
+
+export function catchingSnow(s: Shot) {
+  const f = s.f
+  return (
+    s.art?.scene === 'winter' &&
+    f.character &&
+    !f.reduced &&
+    f.weather === 'snow' &&
+    f.snowAt !== undefined &&
+    f.now >= f.snowAt &&
+    f.now - f.snowAt < 4300 &&
+    f.t < -60000
+  )
 }

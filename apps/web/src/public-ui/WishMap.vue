@@ -105,12 +105,29 @@ const stars = computed(() =>
   }),
 )
 const target = computed(() => stars.value.find((s) => s.post.id === focus.value))
+// The distant sky drifts more slowly than the user's selected star.
+const field = computed(() => ({
+  x: offset.value[0] * 0.06,
+  y: offset.value[1] * 0.06,
+  scale: 1 + (zoom.value - 1) * 0.1,
+}))
+const background = (x: number, y: number) => ({
+  x: (x - 50) * field.value.scale + field.value.x + 50,
+  y: (y - 50) * field.value.scale + field.value.y + 50,
+})
+const displayMarks = computed(() => marks.map((m) => ({ ...m, ...background(m.x, m.y) })))
 const connector = computed(() =>
-  stars.value.map((s) => ({
-    x: s.x,
-    y: s.y,
-    b: marks.reduce((a, b) => (Math.hypot(s.x - a.x, s.y - a.y) < Math.hypot(s.x - b.x, s.y - b.y) ? a : b)),
-  })),
+  stars.value.map((s) => {
+    const x = (s.x - 50) * zoom.value + offset.value[0] + 50,
+      y = (s.y - 50) * zoom.value + offset.value[1] + 50
+    return {
+      x,
+      y,
+      b: displayMarks.value.reduce((a, b) =>
+        Math.hypot(x - a.x, y - a.y) < Math.hypot(x - b.x, y - b.y) ? a : b,
+      ),
+    }
+  }),
 )
 const pos = (x: number, y: number) => ({
   left: (x - 50) * zoom.value + offset.value[0] + 50 + '%',
@@ -118,7 +135,8 @@ const pos = (x: number, y: number) => ({
 })
 function scale(delta: number) {
   zoom.value = Math.min(3, Math.max(1, zoom.value + delta))
-  if (zoom.value === 1) offset.value = [0, 0]
+  if (target.value) select(target.value.post)
+  else if (zoom.value === 1) offset.value = [0, 0]
 }
 function center() {
   const star = target.value || stars.value.find((s) => s.post.mine) || stars.value[0]
@@ -205,11 +223,11 @@ onMounted(() => {
         <g
           :transform="
             'translate(' +
-            (50 + offset[0]) +
+            (50 + field.x) +
             ',' +
-            (50 + offset[1]) +
+            (50 + field.y) +
             ') scale(' +
-            zoom +
+            field.scale +
             ') translate(-50,-50)'
           "
         >
@@ -218,10 +236,15 @@ onMounted(() => {
             :key="j"
             :points="points.map((p) => p.join(',')).join(' ')"
           />
-          <line v-for="(r, i) in connector" :key="i" :x1="r.x" :y1="r.y" :x2="r.b.x" :y2="r.b.y" />
         </g>
+        <line v-for="(r, i) in connector" :key="i" :x1="r.x" :y1="r.y" :x2="r.b.x" :y2="r.b.y" />
       </svg>
-      <i v-for="(s, i) in marks" :key="i" :class="{ big: s.big }" :style="pos(s.x, s.y)"></i>
+      <i
+        v-for="(s, i) in displayMarks"
+        :key="i"
+        :class="{ big: s.big }"
+        :style="{ left: s.x + '%', top: s.y + '%' }"
+      ></i>
       <button
         v-for="s in stars"
         :id="'star-' + s.post.id"
@@ -438,9 +461,14 @@ footer button.gold {
 .star.lit {
   box-shadow:
     0 0 0 1px #ffdc8599,
-    0 0 0 9px #ffcf771a,
-    0 0 0 10px #ffdd9066,
     0 0 20px #fed79555 inset;
+}
+.star.lit::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 1px solid #ffdd9066;
 }
 .popup {
   position: absolute;

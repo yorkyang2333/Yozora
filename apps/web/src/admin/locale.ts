@@ -14,6 +14,8 @@ export function initialLocale(): Locale {
   return 'en'
 }
 const messages = {
+  history: ['历史版本', '歷史版本', 'Previous versions', '過去のバージョン'],
+  publishBatch: ['发布所选资源', '發佈所選資源', 'Publish selection', '選択した素材を公開'],
   overview: ['概览', '概覽', 'Overview', '概要'],
   director: ['导演模式', '導演模式', 'Director mode', 'ディレクター'],
   show: ['演出管理', '演出管理', 'Show editor', '演出管理'],

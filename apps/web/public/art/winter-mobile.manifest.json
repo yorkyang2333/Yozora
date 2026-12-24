@@ -1,0 +1,92 @@
+{
+  "id": "winter-mobile",
+  "revision": "d9df67669d43",
+  "minClient": "0.1.0",
+  "orientation": "portrait",
+  "focalPoint": [
+    0.5,
+    0.52
+  ],
+  "safeRect": [
+    0.05,
+    0.05,
+    0.9,
+    0.9
+  ],
+  "layers": [
+    {
+      "id": "winter-mobile",
+      "src": "art/winter-mobile.webp",
+      "bytes": 324978,
+      "sha256": "a3b67cf545b4b3a059b2e9d2249687a73b04c5d220e24f8a05ebc10b29d58137",
+      "depth": 0.1,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "girl",
+      "src": "art/girl.webp",
+      "bytes": 238460,
+      "sha256": "83ba929277fdb438eadf9ae16a1e4908a718a4f33f118193f8ef89c848574b2b",
+      "depth": 0.9,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "map",
+      "src": "art/map.webp",
+      "bytes": 150892,
+      "sha256": "ec2cdfa0558a78b2a41883aab1fb98f0bdf4534be2c8a64a76822d0ae7586e63",
+      "depth": 0,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "girl-turn",
+      "src": "art/girl-turn.webp",
+      "bytes": 268960,
+      "sha256": "502c46537a921bcee8e7f853b17232f594dbb039a2f3f170ba364bb6f83c5db2",
+      "depth": 0.9,
+      "blend": "normal",
+      "mask": null
+    },
+    {
+      "id": "girl-snow",
+      "src": "art/girl-snow.webp",
+      "bytes": 236352,
+      "sha256": "2b8c654d87c45abac937015b3080eb95cb6d78c7dc604f6cd99c7b854f063d14",
+      "depth": 0.9,
+      "blend": "normal",
+      "mask": null
+    }
+  ],
+  "audio": [
+    {
+      "src": "sounds/winter.mp3",
+      "bytes": 340845,
+      "sha256": "78243e29cd45ce7e06e42d57e179a5a1c5740c33542ad77df16fbb6acd244b73"
+    },
+    {
+      "src": "sounds/tick.mp3",
+      "bytes": 7293,
+      "sha256": "653b6290ae7ebf5ddca7cab9b1fc2d5a0e55695f2352a2db9b8759e0393c39ce"
+    },
+    {
+      "src": "sounds/bell.mp3",
+      "bytes": 153597,
+      "sha256": "bad4c6db0833046a188d15401d49cc1fb7ad4ffd40c87194d6d2d0d765261187"
+    },
+    {
+      "src": "sounds/firework.mp3",
+      "bytes": 73413,
+      "sha256": "f98aae9e5377157efc625c84bde0ab20f40f3f013d5e084293c306ee271c1b85"
+    },
+    {
+      "src": "sounds/train.mp3",
+      "bytes": 130605,
+      "sha256": "f45e1ccfa648c5d6560a0b9a7c822f73ab891cdcf0a629ca1de5376d68d0f271"
+    }
+  ],
+  "license": "ASSET-LICENSES.md",
+  "credits": "Yozora · OpenAI Image & Sound"
+}

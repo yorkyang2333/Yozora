@@ -407,3 +407,112 @@ dialog.modal::backdrop {
     padding: 7px 10px 7px 18px;
   }
 }
+.companion {
+  position: absolute;
+  right: 8%;
+  bottom: 18%;
+  width: 12%;
+  height: 29%;
+  min-width: 44px;
+}
+.speech,
+.hint {
+  position: absolute;
+  max-width: min(70vw, 420px);
+  right: 20%;
+  bottom: 29%;
+  padding: 0.8em 1.15em;
+  color: var(--ivory);
+  background: #091325e8;
+  border: 1px solid #ffdb9d9e;
+  border-radius: 1em;
+  font: clamp(16px, 1.35vw, 23px)/1.7 var(--serif);
+  letter-spacing: 0.08em;
+  animation: appear 0.4s both;
+  pointer-events: none;
+}
+.hint {
+  right: 9%;
+  top: 10%;
+  bottom: auto;
+  font-size: 14px;
+}
+.hidden-stars {
+  position: absolute;
+  right: 5%;
+  top: 10%;
+  width: 18%;
+  color: #ffdda6;
+  filter: drop-shadow(0 0 5px #ffce70);
+  pointer-events: none;
+}
+.hidden-stars path {
+  stroke-dasharray: 500;
+  animation: trace 2s ease-out both;
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 500;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (orientation: portrait) {
+  .companion {
+    right: 6%;
+    width: 22%;
+    height: 20%;
+    bottom: 20%;
+  }
+  .speech {
+    right: 29%;
+    bottom: 33%;
+    max-width: 66vw;
+  }
+  .hidden-stars {
+    width: 30%;
+    right: 7%;
+    top: 8%;
+  }
+}
+
+.sky[data-ready='false'] .world {
+  visibility: hidden;
+}
+.projection .fields {
+  font-weight: 600;
+  filter: contrast(1.15) drop-shadow(0 0 8px #000);
+}
+@media (orientation: landscape) and (min-width: 900px) {
+  .projection .hud :is(nav, footer) {
+    font-size: 1.55vw;
+  }
+  .projection .face .fields {
+    scale: 1.06;
+    transform-origin: 0 0;
+  }
+}
+.festive {
+  position: absolute;
+  top: 12%;
+  left: 1%;
+  width: 5.3vw;
+  pointer-events: none;
+}
+.festive g {
+  filter: drop-shadow(0 0 4px #ffb462);
+  animation: glow 4.6s var(--delay) infinite ease-in-out;
+}
+@keyframes glow {
+  50% {
+    opacity: 0.52;
+  }
+}
+@media (orientation: portrait) {
+  .festive {
+    top: 10%;
+    left: 3%;
+    width: 12vw;
+  }
+}

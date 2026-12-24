@@ -14,7 +14,11 @@ async function submit() {
     emit('notify', t('unsupported'))
   else emit('notify', t('saved'))
 }
-function clearMusic(){ void props.audio.music(null);file.value=undefined;emit("local",false) }
+function clearMusic() {
+  void props.audio.music(null)
+  file.value = undefined
+  emit('local', false)
+}
 </script>
 <template>
   <label>{{ t('sound') }}<input type="checkbox" :checked="enabled" @change="$emit('toggle')" /></label>
@@ -28,9 +32,7 @@ function clearMusic(){ void props.audio.music(null);file.value=undefined;emit("l
   /></label>
   <label>{{ t('climax') }}<input v-model.number="climax" type="number" min="0" step=".1" /></label>
   <div class="grid2">
-    <button
-      @click="clearMusic"
-    >
+    <button @click="clearMusic">
       {{ t('remove') }}
     </button>
     <button :disabled="!file" class="main-btn" @click="submit">{{ t('save') }}</button>

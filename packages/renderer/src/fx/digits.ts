@@ -75,6 +75,10 @@ function yearHalo(text: string, seed: number) {
   return surface
 }
 
+function particleCount(tier: Tier, year: boolean) {
+  return Math.round(Math.min(tier.particles * (year ? 0.349 : 0.7), year ? 8400 : 8000))
+}
+
 // A single stable assignment per character lets replay seek directly to any instant.
 export class ParticleType {
   private key = ''
@@ -82,9 +86,38 @@ export class ParticleType {
   private haloKey = ''
   private anchors = new Float32Array()
 
+  private prepared = new Map<string, Float32Array<ArrayBuffer>>()
+  private warmed = ''
+
+  // Populate one digit per frame, outside the last ten seconds. Replays and
+  // late arrivals can still compute any missing assignment on demand.
+  warm(year: number, seed: number, tier: Tier) {
+    const id = [year, seed, tier.name].join(':')
+    if (this.warmed !== id) {
+      this.warmed = id
+      this.prepared.clear()
+    }
+    if (this.prepared.size === 11) return
+    const isYear = this.prepared.size === 0
+    const text = isYear ? String(year) : String(11 - this.prepared.size)
+    const count = particleCount(tier, isYear)
+    this.assign(text, count, seed)
+    this.prepared.set(this.key, this.anchors)
+    if (isYear) {
+      this.halo = yearHalo(text, seed)
+      this.haloKey = text + ':' + seed
+    }
+  }
+
   private assign(text: string, count: number, seed: number) {
     const key = text + '-' + count + '-' + seed
     if (key === this.key) return
+    const cached = this.prepared.get(key)
+    if (cached) {
+      this.key = key
+      this.anchors = cached
+      return
+    }
     const points = samplePath(text)
     const rand = sequence(seed + Number(text) * 4321)
     this.anchors = new Float32Array(count * stride)
@@ -108,7 +141,7 @@ export class ParticleType {
     const { width: w, height: h, f } = s
     const year = f.t >= 0
     const portrait = w < h
-    const count = Math.round(Math.min(tier.particles * (year ? 0.349 : 0.7), year ? 8400 : 8000))
+    const count = particleCount(tier, year)
     this.assign(text, count, f.seed)
     const pct = year ? 0.221 : 0.278
     const target = year

@@ -7,7 +7,7 @@ import { AdaptiveQuality } from './quality'
 import { shot, type Scenery } from './scenes/layout'
 import { createSky } from './scenes/sky'
 import { characterWind } from './scenes/wind'
-import { turnAt } from './backend'
+import { turnAt, catchingSnow } from './backend'
 import { createCoach } from './scenes/train'
 import { Lights } from './fx/lights'
 import { meteors, stars, weather } from './fx/atmosphere'
@@ -20,7 +20,13 @@ export function assetURL(id: string, assets?: Record<string, string>) {
   return src && /^\/(?:art|uploads)\/[a-zA-Z0-9._/-]+$/.test(src) && !src.includes('..') ? src : builtin
 }
 
-async function loadImage(src: string) {
+async function loadImage(src: string, existing?: HTMLImageElement) {
+  // Adopt the first painted image, including an in-flight fetch. Keep the
+  // reference until a subsequent scene is decoded and ready to swap.
+  if (existing && existing.src === new URL(src, location.origin).href) {
+    await existing.decode()
+    if (existing.naturalWidth && existing.naturalHeight) return existing
+  }
   const image = new Image()
   image.decoding = 'async'
   image.crossOrigin = 'anonymous'
@@ -54,6 +60,7 @@ class NightStage implements Stage {
   private disposed = false
   private chartRequested = false
   private turnRequested = false
+  private catchRequested = false
 
   private active!: HTMLCanvasElement
   private gl?: WebGL2RenderingContext
@@ -128,15 +135,20 @@ class NightStage implements Stage {
     )
   }
 
-  async loadScene(scene: Scene, portrait: boolean, assets?: Record<string, string>) {
+  async loadScene(
+    scene: Scene,
+    portrait: boolean,
+    assets?: Record<string, string>,
+    existing?: HTMLImageElement,
+  ) {
     if (this.disposed) return
     const key = ++this.generation
     const name = scene + (portrait ? '-mobile' : '')
     const char = scene === 'winter' ? 'girl' : 'girl-coast'
     const main = assetURL(name, assets)
     const [image, girl] = await Promise.all([
-      loadImage(main).catch((error) => {
-        if (main !== assetURL(name)) return loadImage(assetURL(name))
+      loadImage(main, existing).catch((error) => {
+        if (main !== assetURL(name)) return loadImage(assetURL(name), existing)
         throw error
       }),
       loadImage(assetURL(char, assets)).catch(() => undefined),
@@ -171,6 +183,20 @@ class NightStage implements Stage {
   }
 
   private prepare(f: RenderFrame) {
+    if (f.t >= -120000 && f.t < -10500) this.type.warm(f.year, f.seed, this.adaptive.tier)
+    if (f.snowAt !== undefined && !this.catchRequested) {
+      this.catchRequested = true
+      loadImage(assetURL('girl-snow'))
+        .then((img) => {
+          if (!this.disposed) {
+            this.layers.catching = img
+            this.dirty = true
+          }
+        })
+        .catch(() => {
+          this.catchRequested = false
+        })
+    }
     if (f.map && !this.chartRequested) {
       this.chartRequested = true
       loadImage(assetURL('map'))
@@ -214,6 +240,7 @@ class NightStage implements Stage {
       prev.map === f.map &&
       prev.reduced === f.reduced &&
       prev.character === f.character &&
+      prev.snowAt === f.snowAt &&
       prev.weather === f.weather
     if (skip) return
     this.prepare(f)
@@ -248,6 +275,16 @@ class NightStage implements Stage {
     l.sky.reset(count)
     l.dust = this.type.draw(l.front, s, l.tier)
     characterWind(l.front, s, turnAt(s) && !!l.turn, l.tier.name === 'low')
+    if (s.girl && l.catching && catchingSnow(s)) {
+      const { x, y, w, h } = s.girl
+      const age = (f.now - (f.snowAt ?? 0)) / 1000
+      const u = Math.max(0, 1 - age / 2.45)
+      const px = x + w * (0.103 + 0.18 * u * Math.sin(age * 3.5))
+      const py = y + h * ((this.art?.portrait ? 0.412 : 0.311) - u * 0.58)
+      const alpha = Math.min(1, 4.3 - age)
+      l.front.add(px, py, s.unit * 11, 0xf9e4ce, 0.46 * alpha, -1)
+      l.front.add(px, py, s.unit * 2.6, 0xfff9f0, alpha, 1)
+    }
     weather(l.front, s, l.tier)
     l.sky.reset(count - l.front.count)
     stars(l.sky, s)

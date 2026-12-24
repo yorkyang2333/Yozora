@@ -9,11 +9,11 @@ const emit = defineEmits<{ saved: [Memories] }>()
 const data = ref<Memories>({}),
   message = ref(''),
   disabled = ref(true)
-async function update(input?: Memories,clearAll=false) {
-  disabled.value=true
-  message.value=""
+async function update(input?: Memories, clearAll = false) {
+  disabled.value = true
+  message.value = ''
   try {
-    const saved = await memories(props.year, input,clearAll)
+    const saved = await memories(props.year, input, clearAll)
     data.value = saved
     disabled.value = false
     if (input) {
@@ -24,7 +24,10 @@ async function update(input?: Memories,clearAll=false) {
     message.value = t('unsupported')
   }
 }
-function erase(name:keyof Memories) {data.value[name]=""; void update(data.value)}
+function erase(name: keyof Memories) {
+  data.value[name] = ''
+  void update(data.value)
+}
 onMounted(() => update())
 </script>
 <template>
@@ -53,7 +56,7 @@ onMounted(() => update())
   <label>{{ t('remember') }}<input v-model="p.remember" type="checkbox" /></label>
   <small v-if="message" role="status">{{ message }}</small>
   <div class="grid2">
-    <button :disabled="disabled" @click="update({},true)">{{ t('clearAll') }}</button>
+    <button :disabled="disabled" @click="update({}, true)">{{ t('clearAll') }}</button>
     <button class="main-btn" :disabled="disabled" @click="update(data)">{{ t('save') }}</button>
   </div>
 </template>

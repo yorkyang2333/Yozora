@@ -31,6 +31,7 @@ const PackPanel = defineAsyncComponent(() => import('./PackPanel.vue'))
 const MemoryPanel = defineAsyncComponent(() => import('./MemoryPanel.vue'))
 const WishMap = defineAsyncComponent(() => import('./WishMap.vue'))
 
+const plate = ref<HTMLImageElement>()
 const sky = ref<HTMLCanvasElement>(),
   panel = ref<Panel>(''),
   map = ref(false),
@@ -86,7 +87,7 @@ const stamp = computed(() => {
   }).format(date)
   const time = wallDateTime(date.valueOf(), timeZone).slice(-8)
   return [
-    first + '  ',
+    lang.value.startsWith('zh') ? first.replace(/(周|週|星期)/, ' $1') : first,
     time +
       '　' +
       (timeZone === 'Asia/Shanghai' ? t('beijing') : timeZone.split('/').pop()?.replaceAll('_', ' ')),
@@ -119,6 +120,93 @@ const character = computed(
   () => p[scene.value] ?? (scene.value === 'winter' && site.value.defaults.character),
 )
 const effects = ref<Post[]>([])
+const day = computed(() => wallDateTime(frame.value.now, zone.value).slice(5, 10))
+const snowAt = ref<number>()
+const talking = ref('')
+const soundHint = ref(false)
+watch(
+  () => site.value.defaults.sound,
+  (enabled) => {
+    if (enabled && !visitor && !sound.value && !embedded) {
+      soundHint.value = true
+      later(() => (soundHint.value = false), 5000)
+    }
+  },
+)
+function greet() {
+  const now = virtual.value?.now() ?? clock.now()
+  const cold = !site.value.assets?.girl && scene.value === 'winter' && weather.value === 'snow'
+  if (cold && !p.reduced) snowAt.value = now
+  const hour = Number(wallDateTime(now, zone.value).slice(11, 13))
+  talking.value = t(
+    p.extras && p.birthday === day.value
+      ? 'celebrate'
+      : day.value === '12-25'
+        ? 'holiday'
+        : cold
+          ? 'snowTouch'
+          : weather.value === 'rain'
+            ? 'rainy'
+            : scene.value === 'coast'
+              ? 'waves'
+              : hour < 7
+                ? 'morning'
+                : 'night',
+  )
+  later(() => {
+    talking.value = ''
+    snowAt.value = undefined
+  }, 4300)
+}
+const secretSky = ref(false)
+let taps: number[] = []
+function discover() {
+  if (!p.extras || p.reduced || frame.value.protected) return
+  meteor()
+  const now = performance.now()
+  taps = taps.filter((ms) => now - ms < 2000)
+  taps.push(now)
+  if (taps.length === 3) {
+    secretSky.value = true
+    taps = []
+    later(() => (secretSky.value = false), 6000)
+  }
+}
+watch([lang, scene, panel], () => {
+  talking.value = ''
+  snowAt.value = undefined
+})
+let birthdaySeen = ''
+function birthday(now: number) {
+  if (
+    !ready.value ||
+    !p.extras ||
+    p.reduced ||
+    p.projection ||
+    panel.value ||
+    map.value ||
+    virtual.value ||
+    embedded ||
+    !p.birthday ||
+    day.value !== p.birthday ||
+    birthdaySeen === p.birthday
+  )
+    return
+  birthdaySeen = p.birthday
+  for (const [index, x] of [0.13, 0.85, 0.49].entries()) {
+    stage?.fire(
+      {
+        shape: index < 2 ? 'star' : 'heart',
+        x,
+        y: 0.22,
+        power: 0.85,
+        color: index === 2 ? 'pink' : 'gold',
+        seed: seedFor(frame.value.eventKey, index, 'birthday'),
+      },
+      now + index * 630,
+    )
+  }
+}
 const queued: Post[] = []
 let stage: Stage | undefined,
   raf = 0,
@@ -274,6 +362,7 @@ function draw() {
     if (!f.protected && old.protected) wake()
   }
   if (!f.protected) live(now)
+  if (f.t < -120000) birthday(now)
   for (const cue of f.active) {
     const at = cue.atMs + f.targetMs - 120000
     const key = cue.id + '@' + f.eventKey
@@ -301,6 +390,7 @@ function draw() {
       character: character.value,
       map: map.value,
       weather: weather.value,
+      snowAt: snowAt.value,
       camera: f.protected ? f.camera : (override.value.camera ?? f.camera),
     })
   } catch {
@@ -331,7 +421,7 @@ async function load() {
   const next = scene.value
   if (!stage) return
   try {
-    await stage.loadScene(next, screenPortrait.value, site.value.assets)
+    await stage.loadScene(next, screenPortrait.value, site.value.assets, plate.value)
     if (scene.value === next) {
       stage.render({
         ...frame.value,
@@ -349,7 +439,16 @@ async function load() {
     notify(t('unsupported'))
   }
 }
-watch([scene, screenPortrait, () => site.value.assetRev], () => void load())
+watch(
+  [
+    scene,
+    screenPortrait,
+    () => site.value.assetRev,
+    () => site.value.assets?.[scene.value + (screenPortrait.value ? '-mobile' : '')],
+    () => site.value.assets?.[scene.value === 'winter' ? 'girl' : 'girl-coast'],
+  ],
+  () => void load(),
+)
 watch(
   () => p.quality,
   (q) => stage?.setQuality(q),
@@ -381,6 +480,7 @@ function syncMusic() {
 }
 watch(() => site.value.assets?.music, syncMusic)
 async function toggleSound() {
+  soundHint.value = false
   if (sound.value) {
     audio.mute(true)
     sound.value = false
@@ -573,7 +673,7 @@ onMounted(() => {
       }
     })
   if (args.has('rehearse')) simulate(args.get('rehearse') === '12' ? -12000 : -60000)
-  if (import.meta.env.MODE === 'test' || import.meta.env.DEV) {
+  if (import.meta.env.MODE === 'test') {
     Object.assign(window, {
       yozoraTest: {
         seek: (ms: number, playing = false) => simulate(ms, playing),
@@ -608,11 +708,16 @@ onBeforeUnmount(() => {
     :data-ready="ready"
     :data-scene="scene"
   >
-    <div
+    <img
       v-if="!ready"
+      ref="plate"
       class="base"
-      :style="{ backgroundImage: 'url(/art/' + scene + (screenPortrait ? '-mobile' : '') + '.webp)' }"
-    ></div>
+      alt=""
+      crossorigin="anonymous"
+      decoding="async"
+      fetchpriority="high"
+      :src="'/art/' + scene + (screenPortrait ? '-mobile' : '') + '.webp'"
+    />
     <canvas
       ref="sky"
       class="world"
@@ -623,6 +728,60 @@ onBeforeUnmount(() => {
       @contextmenu.prevent
     ></canvas>
     <div class="veil"></div>
+    <svg
+      v-if="
+        showControl &&
+        p.extras &&
+        !embedded &&
+        scene === 'winter' &&
+        (day === '12-24' || day === '12-25') &&
+        frame.t < -120000
+      "
+      aria-hidden="true"
+      class="festive"
+      viewBox="0 0 90 62"
+    >
+      <path d="M 0 3 Q 45 45 90 1" fill="none" stroke="#f3c073" stroke-opacity=".38" stroke-width=".9" />
+      <g
+        v-for="(x, i) in [9, 25, 45, 65, 81]"
+        :key="x"
+        :transform="'translate(' + x + ' ' + (i === 0 || i === 4 ? 10 : i === 2 ? 24 : 20) + ')'"
+        :style="{ '--delay': -i * 0.76 + 's' }"
+      >
+        <path d="M0 0V9" stroke="#ffd795" stroke-width=".7" />
+        <path v-if="i === 2" fill="#fff1b8" d="M0 7 2 14 9 16 2 18 0 25 -2 18 -9 16 -2 14 Z" />
+        <circle v-else cy="11" r="2.6" :fill="i % 2 ? '#ffbc92' : '#bedfff'" />
+      </g>
+    </svg>
+    <template v-if="showControl && !embedded && frame.t < -120000">
+      <button v-if="character" class="companion" :aria-label="t('character')" @click="greet"></button>
+      <div v-if="talking && character" class="speech" role="status">{{ talking }}</div>
+      <svg v-if="secretSky" class="hidden-stars" viewBox="0 0 240 80" aria-hidden="true">
+        <path
+          d="M8 25 49 12 88 15 117 34 152 71 210 62 226 25 117 34"
+          stroke="currentColor"
+          fill="none"
+          stroke-width=".8"
+        />
+        <circle
+          v-for="([x, y], i) in [
+            [8, 25],
+            [49, 12],
+            [88, 15],
+            [117, 34],
+            [152, 71],
+            [210, 62],
+            [226, 25],
+          ]"
+          :key="i"
+          :cx="x"
+          :cy="y"
+          r="3"
+          fill="currentColor"
+        />
+      </svg>
+      <span v-if="soundHint" class="hint">{{ t('hear') }}</span>
+    </template>
     <ClockFace
       v-if="!map"
       :event="event"
@@ -640,7 +799,7 @@ onBeforeUnmount(() => {
         :offline="offline"
         :stamp="stamp"
         :show-wishes="site.features.wishes"
-        @meteor="meteor"
+        @meteor="discover"
         @open="open"
         @switch="p.scene = scene === 'winter' ? 'coast' : 'winter'"
         @sound="toggleSound"

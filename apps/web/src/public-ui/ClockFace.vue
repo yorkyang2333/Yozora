@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { paths } from '../../../../packages/contracts/src/digits'
 import { lang, t } from '../locales'
 import type { ShowFrame } from '@yozora/show'
 import type { EventConfig } from '@yozora/contracts'
 const props = defineProps<{ frame: ShowFrame; event: EventConfig; caption: string; fallback: boolean }>()
 defineEmits<{ replay: [] }>()
+// Capture the entry offset once, so ordinary second updates never accelerate an active transition.
+const phaseDelay = ref('0ms')
+watch(
+  () => props.frame.phase,
+  (phase) => {
+    const at = phase === 'farewell' ? -15000 : 10000
+    phaseDelay.value = Math.min(0, at - props.frame.t) + 'ms'
+  },
+  { immediate: true },
+)
 const fields = computed(() =>
-  ['days', 'hours', 'minutes', 'seconds'].slice(4 - props.frame.groups).map((unit) => ({
+  (['days', 'hours', 'minutes', 'seconds'] as const).slice(4 - props.frame.groups).map((unit) => ({
     unit,
-    value: String(props.frame[unit as 'seconds']).padStart(2, '0'),
+    value: String(props.frame[unit]).padStart(2, '0'),
   })),
 )
 const yearTrack = ref<SVGPathElement>()
@@ -25,7 +35,7 @@ const heading = computed(() =>
 )
 </script>
 <template>
-  <section class="face" :class="{ west: lang === 'en' }">
+  <section class="face" :class="{ west: lang === 'en', custom: event.mode === 'fixed' }">
     <div
       v-if="frame.t < -15000"
       class="count"
@@ -78,10 +88,12 @@ const heading = computed(() =>
         <output :class="{ pinned }">{{ label }}</output>
       </button>
     </div>
-    <div v-else-if="frame.t < -10000" class="farewell">{{ caption || t('thanks') }}</div>
+    <div v-else-if="frame.t < -10000" class="farewell" :style="{ animationDelay: phaseDelay }">
+      {{ caption || t('thanks') }}
+    </div>
     <template v-else-if="frame.t < 30000">
       <div :class="fallback ? 'fallback-year' : 'sr-only'">{{ frame.digits || frame.year }}</div>
-      <div v-if="frame.happy" class="greeting">
+      <div v-if="frame.happy" class="greeting" :style="{ animationDelay: phaseDelay }">
         {{ event.mode === 'fixed' ? event.name : 'Happy New Year' }}
       </div>
     </template>
@@ -130,6 +142,7 @@ h1 {
   letter-spacing: 0.65em;
   text-indent: 0.65em;
   overflow-wrap: anywhere;
+  max-width: 90vw;
 }
 .fields {
   display: flex;
@@ -402,6 +415,40 @@ h1 {
   }
   .orbit {
     top: 49%;
+  }
+}
+.custom h1,
+.custom .greeting,
+.count .phrase {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.custom h1,
+.custom .greeting {
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;
+  max-width: 82vw;
+}
+.custom .celebration h1 {
+  font-size: min(7svh, 6vw);
+}
+.custom .celebration p {
+  font-size: min(3svh, 4vw);
+  max-width: 82vw;
+  max-height: 24svh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+.count .phrase {
+  max-width: min(68vw, 920px);
+}
+@media (orientation: portrait) {
+  .count .phrase {
+    max-width: 84vw;
   }
 }
 </style>

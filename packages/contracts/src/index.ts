@@ -66,13 +66,19 @@ export interface RenderFrame {
   weather: Weather
   character: boolean
   map: boolean
+  snowAt?: number
   digits?: string
   camera?: number
   flash?: number
 }
 export interface Stage {
   init(canvas: HTMLCanvasElement): Promise<void>
-  loadScene(scene: Scene, portrait: boolean, assets?: Record<string, string>): Promise<void>
+  loadScene(
+    scene: Scene,
+    portrait: boolean,
+    assets?: Record<string, string>,
+    existing?: HTMLImageElement,
+  ): Promise<void>
   resize(width: number, height: number, dpr: number): void
   render(frame: RenderFrame): void
   setQuality(level: Quality): void

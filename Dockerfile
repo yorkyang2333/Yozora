@@ -5,7 +5,7 @@ RUN npm install --global pnpm@10.28.2
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN pnpm fetch --frozen-lockfile
 COPY . .
-RUN pnpm install --offline --frozen-lockfile && pnpm build:web
+RUN pnpm install --offline --frozen-lockfile && node scripts/art.mjs --check && pnpm build:web
 
 FROM --platform=$BUILDPLATFORM ${REGISTRY}/golang:1.25-bookworm AS backend
 WORKDIR /src
@@ -18,6 +18,7 @@ ARG TARGETOS
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /app/yozora ./cmd/yozora && install -d -o 10001 -g 10001 -m 0700 /data
 
 FROM scratch
+COPY --from=frontend /src/LICENSE /src/ASSET-LICENSES.md /app/
 COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=backend /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=backend --chown=10001:10001 /data /data
