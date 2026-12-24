@@ -1,0 +1,14 @@
+.DS_Store
+node_modules
+dist
+.local
+data
+.env*
+!*.example
+playwright-report
+test-results
+coverage
+/yozora
+/server/yozora
+/*.png
+/Yozora*.md

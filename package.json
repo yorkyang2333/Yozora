@@ -1,0 +1,44 @@
+{
+  "name": "yozora",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite --config vite.config.ts",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint apps/web/src packages tests scripts",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "build:web": "vite build",
+    "build": "pnpm build:web && cd server && go build -o ../yozora ./cmd/yozora",
+    "build:static": "vite build --mode static --outDir ../../dist",
+    "generate": "node scripts/generate.mjs"
+  },
+  "dependencies": {
+    "vue": "^3.5.24",
+    "lucide-vue-next": "^0.561.0",
+    "qrcode": "^1.5.4",
+    "pixi.js": "^8.14.3",
+    "gsap": "^3.14.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.57.0",
+    "@tailwindcss/vite": "^4.1.18",
+    "@types/node": "^22.19.3",
+    "@types/qrcode": "^1.5.6",
+    "@vitejs/plugin-vue": "^6.0.3",
+    "eslint": "^9.39.1",
+    "eslint-plugin-vue": "^10.6.2",
+    "globals": "^16.5.0",
+    "tailwindcss": "^4.1.18",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.49.0",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.16",
+    "vue-tsc": "^3.2.1",
+    "prettier": "^3.7.4"
+  }
+}
