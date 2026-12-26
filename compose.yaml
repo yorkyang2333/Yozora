@@ -1,7 +1,7 @@
 services:
   yozora:
     build: .
-    image: yozora:local
+    image: "${YOZORA_IMAGE:-yozora:local}"
     restart: unless-stopped
     ports:
       - "127.0.0.1:${YOZORA_PORT:-8080}:8080"

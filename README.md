@@ -22,9 +22,12 @@ docker compose up -d --build --wait
 
 | 环境变量 | 用途 |
 | --- | --- |
+| YOZORA_IMAGE | 默认使用本地构建的 `yozora:local`。使用预构建镜像时可设置为 `ghcr.io/yorkyang2333/yozora:main` 或固定到 `sha-<完整提交号>`。 |
 | YOZORA_PORT | 宿主机端口，默认 8080 |
 | YOZORA_BASE_URL | 公网部署时设为准确的站点源，例如 https://newyear.example.org。反向代理须转发 Host、WebSocket Upgrade，并在公网启用 HTTPS。 |
 | YOZORA_EPHEMERAL_VISITORS | 设为 1 使用内存保存新访客数据，重启后清空。管理员和站点配置仍持久化。 |
+
+GitHub Actions 在 `main` 验证通过后发布 Linux amd64 和 arm64 镜像。正式版标签仍更新 `latest`。在服务器的 `.env` 设置 `YOZORA_IMAGE` 和 `YOZORA_BASE_URL` 后，运行 `docker compose pull yozora` 和 `docker compose up -d --no-build --wait`。私有镜像需要先登录 GHCR。升级时沿用原 Compose 项目名和数据卷。
 
 镜像构建默认从 mirror.gcr.io/library 获取 Node 和 Go 基础镜像。如需直连 Docker Hub，执行 `docker compose build --build-arg REGISTRY=docker.io/library`，再执行 `docker compose up -d --no-build --wait`。首次部署不依赖已发布的应用镜像。HTTP 端点 `/healthz` 检查进程，`/readyz` 检查数据库版本与嵌入页面。反向代理须让 API、后台、HTML、服务工作线程和健康检查绕过缓存。
 
