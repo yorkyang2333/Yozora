@@ -86,10 +86,19 @@ test('charge cancels on drag, star map is interruptible and focus returns to the
 }) => {
   await page.goto('/')
   await expect(page.locator('.presence.active')).toBeVisible()
-  await page.mouse.move(180, 120)
+  // Network presence can be active before the renderer reveals the canvas.
+  await expect(page.locator('main')).toHaveAttribute('data-ready', 'true')
+  const point = { x: 180, y: 120 }
+  await page.mouse.move(point.x, point.y)
+  await expect
+    .poll(
+      () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.matches('canvas.world'), point),
+      { message: 'the charge gesture must start on the canvas' },
+    )
+    .toBe(true)
   await page.mouse.down()
   await expect(page.locator('.charge')).toBeVisible()
-  await page.mouse.move(220, 125)
+  await page.mouse.move(point.x + 40, point.y + 5)
   await page.mouse.up()
   await expect(page.locator('.charge')).toHaveCount(0)
   const wishes = page.getByRole('button', { name: '许愿星图' })
